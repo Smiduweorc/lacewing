@@ -2,12 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.0.0] - 2026-12-19
+
+### Miscellaneous Tasks
+
+- Pin github actions to commit shas
+- [**breaking**] Move to Bun 1.5, Biome, TypeScript 7.1 and Node 26 LTS
+- Force LF line endings so Biome passes on Windows
+
+### Styling
+
+- Restore tab indentation in package.json
+
+### Testing
+
+- Tolerate hook output before npm pack JSON on Windows
+
 ## [3.0.2] - 2026-11-22
 
 ### Bug Fixes
 
 - Test that checked docs
 - Force 2fa for staged publishing
+- Drop registry-url so npm uses trusted publishing
 
 ### Miscellaneous Tasks
 
