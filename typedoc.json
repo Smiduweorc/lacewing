@@ -14,7 +14,8 @@
 		"ADVISORIES.md",
 		"SECURITY.md",
 		"CHANGELOG.md",
-		"NOTICE.md"
+		"NOTICE.md",
+		"CONTRIBUTING.md"
 	],
 	"externalSymbolLinkMappings": {
 		"@typescript/old": {
