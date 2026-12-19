@@ -105,7 +105,9 @@ test("the tarball holds dist/ and the documents, and no source or tests", () => 
 		: spawnSync("npm", args, { cwd: ROOT, encoding: "utf8", shell: platform === "win32" });
 	assert.equal(run.status, 0, run.error?.message ?? run.stderr);
 	// npm 10 prints an array of packs, npm 11 an object keyed by package name.
-	const packed = JSON.parse(run.stdout);
+	// On Windows a git hook manager can print a line before the JSON, so parse
+	// from the first line that opens an array or object.
+	const packed = JSON.parse(run.stdout.slice(Math.max(0, run.stdout.search(/^[[{]/m))));
 	const files = (Array.isArray(packed) ? packed[0] : packed[manifest.name]).files.map(
 		(entry) => entry.path
 	);
