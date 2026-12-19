@@ -9,13 +9,13 @@
  */
 
 import { CompactSign } from "jose";
-import { JWTError } from "../util/errors.js";
 import { parseDuration } from "../lib/duration.js";
-import { nowSeconds, requireClock, type Clock } from "../util/clock.js";
-import { encodeUTF8 } from "../lib/utf8.js";
 import { assertPayloadIsVerifiable, assertTokenIsVerifiable } from "../lib/limits.js";
 import { claimPathKey, scanPayloadForSensitiveData } from "../lib/payload_hygiene.js";
-import { isLacewingKey, type DurationSeconds, type LacewingKey } from "../types.js";
+import { encodeUTF8 } from "../lib/utf8.js";
+import { type DurationSeconds, isLacewingKey, type LacewingKey } from "../types.js";
+import { type Clock, nowSeconds, requireClock } from "../util/clock.js";
+import { JWTError } from "../util/errors.js";
 
 const DEFAULT_MAX_LIFETIME_SECONDS = 3600;
 const LONG_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
@@ -72,7 +72,7 @@ export class SignJWT {
 	constructor(typ: string, options: SignJwtOptions = {}) {
 		if (typeof typ !== "string" || typ.length === 0) {
 			throw new TypeError(
-				"SignJWT requires an explicit token typ, e.g. new SignJWT(\"at+jwt\")"
+				'SignJWT requires an explicit token typ, e.g. new SignJWT("at+jwt")',
 			);
 		}
 		this.#typ = typ;
@@ -80,7 +80,7 @@ export class SignJWT {
 		this.#maxLifetime = parseDuration(options.maxLifetime ?? DEFAULT_MAX_LIFETIME_SECONDS);
 		if (this.#maxLifetime > LONG_LIFETIME_SECONDS && options.unsafeAllowLongLifetime !== true) {
 			throw new TypeError(
-				"SignJWT maxLifetime is capped at 30 days - set unsafeAllowLongLifetime to go beyond"
+				"SignJWT maxLifetime is capped at 30 days - set unsafeAllowLongLifetime to go beyond",
 			);
 		}
 	}
@@ -142,7 +142,7 @@ export class SignJWT {
 		}
 		if (RESERVED_CLAIMS.has(name)) {
 			throw new TypeError(
-				`"${name}" is a registered claim - use the dedicated builder method`
+				`"${name}" is a registered claim - use the dedicated builder method`,
 			);
 		}
 		this.#claims.set(name, value);
@@ -156,7 +156,10 @@ export class SignJWT {
 	 * Grep for this in review.
 	 */
 	unsafeAllowClaim(...path: [string, ...string[]]): this {
-		if (path.length === 0 || path.some((segment) => typeof segment !== "string" || segment.length === 0)) {
+		if (
+			path.length === 0 ||
+			path.some((segment) => typeof segment !== "string" || segment.length === 0)
+		) {
 			throw new TypeError("unsafeAllowClaim needs a claim path of non-empty strings");
 		}
 		this.#allowedClaims.add(claimPathKey(path));
@@ -192,28 +195,28 @@ export class SignJWT {
 			throw new JWTError(
 				"MISSING_CLAIM",
 				"Tokens must name their issuer - call .issuer() (or, deliberately, .unsafeAllowMissingIssuer())",
-				{ claim: "iss" }
+				{ claim: "iss" },
 			);
 		}
 		if (this.#aud === undefined && !this.#waiveAudience) {
 			throw new JWTError(
 				"MISSING_CLAIM",
 				"Tokens must name their audience - call .audience() (or, deliberately, .unsafeAllowMissingAudience())",
-				{ claim: "aud" }
+				{ claim: "aud" },
 			);
 		}
 		if (this.#expiresIn === undefined && !this.#waiveExpiration) {
 			throw new JWTError(
 				"MISSING_CLAIM",
 				"Tokens must expire - call .expiresIn() (or, deliberately, .unsafeAllowMissingExpiration())",
-				{ claim: "exp" }
+				{ claim: "exp" },
 			);
 		}
 		if (this.#expiresIn !== undefined && this.#expiresIn > this.#maxLifetime) {
 			throw new JWTError(
 				"MAX_LIFETIME_EXCEEDED",
 				`Requested lifetime exceeds the ${this.#maxLifetime}s cap - ` +
-					"long-lived tokens need an explicit maxLifetime option"
+					"long-lived tokens need an explicit maxLifetime option",
 			);
 		}
 

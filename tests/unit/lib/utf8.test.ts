@@ -1,7 +1,7 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../../helpers.js";
+import { test } from "node:test";
 import { decodeUTF8, encodeUTF8 } from "../../../src/lib/utf8.js";
+import { refusal } from "../../helpers.js";
 
 test("round-trips ASCII, emoji and multi-byte text", () => {
 	for (const text of ["hello", "héllo wörld", "👋🌍", "日本語", ""]) {

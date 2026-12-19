@@ -15,46 +15,47 @@
  */
 
 import { compactDecrypt } from "jose";
-import { JWTError } from "../util/errors.js";
 import { decodeBase64url } from "../lib/base64url.js";
-import { decodeUTF8 } from "../lib/utf8.js";
-import { MAX_TOKEN_LENGTH } from "../lib/limits.js";
+import { validateClaims } from "../lib/claims.js";
+import { FORBIDDEN_PARAMS, normalizeTyp, sanitizeKid } from "../lib/headers.js";
 import { parseJsonObject } from "../lib/json.js";
-import { FORBIDDEN_PARAMS, sanitizeKid, normalizeTyp } from "../lib/headers.js";
 import {
 	getContentEncryptionProperties,
 	getKeyManagementProperties,
 } from "../lib/jwe_algorithms.js";
-import { validateClaims } from "../lib/claims.js";
+import { MAX_TOKEN_LENGTH } from "../lib/limits.js";
+import { decodeUTF8 } from "../lib/utf8.js";
 import { assertNotRevoked } from "../revocation/store.js";
-import { isDecryptionProfile } from "./decryption_profile.js";
 import {
-	SetAlg,
 	type DecryptedJwt,
 	type ExpectedDecryptionProfile,
 	type JweHeader,
 	type JwtPayLoad,
+	SetAlg,
 } from "../types.js";
+import { JWTError } from "../util/errors.js";
+import { isDecryptionProfile } from "./decryption_profile.js";
 
-function validateJweHeader(raw: Record<string, unknown>, profile: ExpectedDecryptionProfile): JweHeader {
+function validateJweHeader(
+	raw: Record<string, unknown>,
+	profile: ExpectedDecryptionProfile,
+): JweHeader {
 	for (const param of FORBIDDEN_PARAMS) {
-		if (param in raw) throw new JWTError(
-			"JWT_INVALID",
-			`Token header parameter "${param}" is not supported`
-		);
+		if (param in raw)
+			throw new JWTError("JWT_INVALID", `Token header parameter "${param}" is not supported`);
 	}
 
 	const alg = raw.alg;
 	if (typeof alg !== "string" || alg.toLowerCase() === "none") {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Key-management algorithm 'none' (or a missing alg) is not allowed"
+			"Key-management algorithm 'none' (or a missing alg) is not allowed",
 		);
 	}
 	if (!profile.keyManagementAlgorithms.some((allowed) => (allowed as string) === alg)) {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Token key-management algorithm is not in this profile's allowlist"
+			"Token key-management algorithm is not in this profile's allowlist",
 		);
 	}
 	getKeyManagementProperties(alg); // defense in depth
@@ -63,13 +64,13 @@ function validateJweHeader(raw: Record<string, unknown>, profile: ExpectedDecryp
 	if (typeof enc !== "string" || enc.toLowerCase() === "none") {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Content-encryption algorithm 'none' (or a missing enc) is not allowed"
+			"Content-encryption algorithm 'none' (or a missing enc) is not allowed",
 		);
 	}
 	if (!profile.contentEncryptionAlgorithms.some((allowed) => (allowed as string) === enc)) {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Token content-encryption algorithm is not in this profile's allowlist"
+			"Token content-encryption algorithm is not in this profile's allowlist",
 		);
 	}
 	getContentEncryptionProperties(enc);
@@ -78,24 +79,22 @@ function validateJweHeader(raw: Record<string, unknown>, profile: ExpectedDecryp
 	if (typeof typ !== "string" || typ.length === 0) {
 		throw new JWTError(
 			"JWT_INVALID",
-			"Token header is missing a typ (explicit typing is mandatory)"
+			"Token header is missing a typ (explicit typing is mandatory)",
 		);
 	}
 	if (normalizeTyp(typ) !== normalizeTyp(profile.typ)) {
 		throw new JWTError(
 			"JWT_CLAIM_VALIDATION_FAILED",
 			"Unexpected token type for this profile",
-			{ claim: "typ" }
+			{ claim: "typ" },
 		);
 	}
 
 	const header: JweHeader = { alg: SetAlg(alg), enc: SetAlg(enc), typ };
 	if (raw.kid !== undefined) header.kid = sanitizeKid(raw.kid);
 	if (raw.cty !== undefined) {
-		if (typeof raw.cty !== "string") throw new JWTError(
-			"JWT_INVALID",
-			"Token header cty must be a string"
-		);
+		if (typeof raw.cty !== "string")
+			throw new JWTError("JWT_INVALID", "Token header cty must be a string");
 		header.cty = raw.cty;
 	}
 	return header;
@@ -108,11 +107,11 @@ function validateJweHeader(raw: Record<string, unknown>, profile: ExpectedDecryp
  */
 export async function jwtDecrypt(
 	token: string,
-	profile: ExpectedDecryptionProfile
+	profile: ExpectedDecryptionProfile,
 ): Promise<DecryptedJwt> {
 	if (!isDecryptionProfile(profile)) {
 		throw new TypeError(
-			"jwtDecrypt needs a profile built by defineDecryptionProfile(); a hand-built or copied one skips its checks"
+			"jwtDecrypt needs a profile built by defineDecryptionProfile(); a hand-built or copied one skips its checks",
 		);
 	}
 	if (typeof token !== "string" || token.length === 0) {
@@ -131,7 +130,7 @@ export async function jwtDecrypt(
 
 	const header = validateJweHeader(
 		parseJsonObject(decodeUTF8(decodeBase64url(rawHeader)), "header"),
-		profile
+		profile,
 	);
 
 	// Strict decoding is authoritative for every segment, not just the header:
@@ -149,7 +148,7 @@ export async function jwtDecrypt(
 	if ((profile.key.algorithm as string) !== (header.alg as string)) {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Token key-management algorithm does not match the profile's key"
+			"Token key-management algorithm does not match the profile's key",
 		);
 	}
 
@@ -161,7 +160,7 @@ export async function jwtDecrypt(
 			{
 				keyManagementAlgorithms: [header.alg as string],
 				contentEncryptionAlgorithms: [header.enc as string],
-			}
+			},
 		);
 		plaintext = result.plaintext;
 	} catch (cause) {

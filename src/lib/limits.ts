@@ -22,12 +22,16 @@ const CAPPED_CLAIMS = ["iss", "sub", "jti"] as const;
  * verifier rejects those as prototype-pollution vectors). `json` is the
  * exact text about to be signed or encrypted.
  */
-export function assertPayloadIsVerifiable(payload: Record<string, unknown>, json: string, builder: string): void {
+export function assertPayloadIsVerifiable(
+	payload: Record<string, unknown>,
+	json: string,
+	builder: string,
+): void {
 	for (const claim of CAPPED_CLAIMS) {
 		const value = payload[claim];
 		if (typeof value === "string" && value.length > MAX_STRING_CLAIM_LENGTH) {
 			throw new TypeError(
-				`${builder}: "${claim}" is longer than ${MAX_STRING_CLAIM_LENGTH} characters, which verification refuses`
+				`${builder}: "${claim}" is longer than ${MAX_STRING_CLAIM_LENGTH} characters, which verification refuses`,
 			);
 		}
 	}
@@ -35,7 +39,7 @@ export function assertPayloadIsVerifiable(payload: Record<string, unknown>, json
 		assertNoDuplicateKeys(json, "payload");
 	} catch {
 		throw new TypeError(
-			`${builder}: the payload has a member named __proto__, constructor or prototype, which verification refuses`
+			`${builder}: the payload has a member named __proto__, constructor or prototype, which verification refuses`,
 		);
 	}
 }
@@ -44,7 +48,7 @@ export function assertPayloadIsVerifiable(payload: Record<string, unknown>, json
 export function assertTokenIsVerifiable(token: string, builder: string): string {
 	if (token.length > MAX_TOKEN_LENGTH) {
 		throw new TypeError(
-			`${builder}: the token is ${token.length} characters, over the ${MAX_TOKEN_LENGTH} verification accepts`
+			`${builder}: the token is ${token.length} characters, over the ${MAX_TOKEN_LENGTH} verification accepts`,
 		);
 	}
 	return token;

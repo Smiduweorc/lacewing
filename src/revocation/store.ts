@@ -11,16 +11,14 @@
  * eviction contract - a revocation only needs to outlive its token.
  */
 
+import type { JwtPayLoad, TokenPolicy, TokenRevocationContext } from "../types.js";
 import { JWTError } from "../util/errors.js";
 import { emit } from "../util/events.js";
-import type { JwtPayLoad, TokenPolicy, TokenRevocationContext } from "../types.js";
 
 export type { RevocationStore, TokenRevocationContext } from "../types.js";
 
 /** Extract the revocation-relevant slice of a verified payload. */
-export function buildRevocationContext(
-	payload: Record<string, unknown>
-): TokenRevocationContext {
+export function buildRevocationContext(payload: Record<string, unknown>): TokenRevocationContext {
 	const { jti, sub, sid, exp, iat } = payload as JwtPayLoad & { sid?: unknown };
 	const context: TokenRevocationContext = { exp, iat };
 	if (typeof jti === "string") context.jti = jti;
@@ -36,13 +34,16 @@ export function buildRevocationContext(
  * `unsafeFailOpenOnRevocationError`, in which case the error is reported as a
  * `revocation-fail-open` event rather than lost.
  */
-export async function assertNotRevoked(payload: Record<string, unknown>, policy: TokenPolicy): Promise<void> {
+export async function assertNotRevoked(
+	payload: Record<string, unknown>,
+	policy: TokenPolicy,
+): Promise<void> {
 	if (policy.revocation === undefined) return;
 	if (typeof payload.jti !== "string") {
 		throw new JWTError(
 			"MISSING_CLAIM",
 			"This profile has a revocation store but the token carries no jti",
-			{ claim: "jti" }
+			{ claim: "jti" },
 		);
 	}
 	let revoked: boolean;
@@ -53,7 +54,7 @@ export async function assertNotRevoked(payload: Record<string, unknown>, policy:
 			throw new JWTError(
 				"REVOCATION_CHECK_FAILED",
 				"Revocation store errored - failing closed (LW-rev.4)",
-				{ cause }
+				{ cause },
 			);
 		}
 		emit(policy.onEvent, { type: "revocation-fail-open", cause });

@@ -3,12 +3,12 @@
  * cryptographic inputs (curve points, signature encoding).
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defineProfile, jwtVerify, generateSecret } from "../../index.js";
-import { b64u, craftUnsignedToken, standardClaims, refusal } from "../helpers.js";
 import { createHmac } from "node:crypto";
-import { AUDIENCE, ISSUER, es256, hmac, hmacProfile, signValid } from "./_shared.js";
+import { test } from "node:test";
+import { defineProfile, generateSecret, jwtVerify } from "../../index.js";
+import { b64u, craftUnsignedToken, refusal, standardClaims } from "../helpers.js";
+import { AUDIENCE, es256, hmac, hmacProfile, ISSUER, signValid } from "./_shared.js";
 
 test("[8725-3.3.1] tampered, truncated and empty signatures are all rejected", async () => {
 	const token = await signValid(hmac);
@@ -29,6 +29,10 @@ test("[8725-3.4.1] all-zero ECDSA signatures (psychic signatures, CVE-2022-21449
 		keys: es256.publicKey,
 		maxTokenAge: "15m",
 	});
-	const token = craftUnsignedToken({ alg: "ES256", typ: "at+jwt" }, standardClaims(), b64u(new Uint8Array(64)));
+	const token = craftUnsignedToken(
+		{ alg: "ES256", typ: "at+jwt" },
+		standardClaims(),
+		b64u(new Uint8Array(64)),
+	);
 	await assert.rejects(jwtVerify(token, es256Profile), refusal("JWT_INVALID"));
 });

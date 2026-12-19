@@ -36,42 +36,42 @@ function readString(text: string, start: number): { value: string; next: number 
 	const n = text.length;
 	while (i < n) {
 		const c = text[i] as string;
-		if (c === "\"") {
+		if (c === '"') {
 			return { value: out, next: i + 1 };
 		}
 		if (c === "\\") {
 			const e = text[i + 1] as string;
 			switch (e) {
-			case "\"":
-				out += "\"";
-				break;
-			case "\\":
-				out += "\\";
-				break;
-			case "/":
-				out += "/";
-				break;
-			case "b":
-				out += "\b";
-				break;
-			case "f":
-				out += "\f";
-				break;
-			case "n":
-				out += "\n";
-				break;
-			case "r":
-				out += "\r";
-				break;
-			case "t":
-				out += "\t";
-				break;
-			case "u":
-				out += String.fromCharCode(parseInt(text.slice(i + 2, i + 6), 16));
-				i += 4;
-				break;
-			default:
-				out += e;
+				case '"':
+					out += '"';
+					break;
+				case "\\":
+					out += "\\";
+					break;
+				case "/":
+					out += "/";
+					break;
+				case "b":
+					out += "\b";
+					break;
+				case "f":
+					out += "\f";
+					break;
+				case "n":
+					out += "\n";
+					break;
+				case "r":
+					out += "\r";
+					break;
+				case "t":
+					out += "\t";
+					break;
+				case "u":
+					out += String.fromCharCode(parseInt(text.slice(i + 2, i + 6), 16));
+					i += 4;
+					break;
+				default:
+					out += e;
 			}
 			i += 2;
 			continue;
@@ -109,20 +109,20 @@ export function assertNoDuplicateKeys(text: string, what: string): void {
 			i++;
 			continue;
 		}
-		if (c === "\"") {
+		if (c === '"') {
 			const top = stack[stack.length - 1];
 			if (top !== undefined && top !== "array" && top.expectingKey) {
 				const { value, next } = readString(text, i);
 				if (PROTOTYPE_KEYS.has(value)) {
 					throw new JWTError(
 						"JWT_INVALID",
-						`Token ${what} contains the member name "${value}", which can pollute object prototypes`
+						`Token ${what} contains the member name "${value}", which can pollute object prototypes`,
 					);
 				}
 				if (top.seen.has(value)) {
 					throw new JWTError(
 						"JWT_INVALID",
-						`Token ${what} contains a duplicate JSON key`
+						`Token ${what} contains a duplicate JSON key`,
 					);
 				}
 				top.seen.add(value);

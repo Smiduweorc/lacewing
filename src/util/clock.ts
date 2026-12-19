@@ -21,7 +21,9 @@ export function requireClock(value: unknown, owner: string): Clock {
 	return () => {
 		const ms = clock();
 		if (typeof ms !== "number" || !Number.isFinite(ms)) {
-			throw new TypeError(`${owner} now returned ${String(ms)}, not a finite number of milliseconds`);
+			throw new TypeError(
+				`${owner} now returned ${String(ms)}, not a finite number of milliseconds`,
+			);
 		}
 		return ms;
 	};

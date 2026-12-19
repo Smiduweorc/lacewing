@@ -1,5 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
 	buildTokenCookie,
 	clearTokenCookie,
@@ -13,7 +13,12 @@ test("[LW-http.1] every cookie carries HttpOnly, Secure and SameSite - always", 
 	const variants = [
 		buildTokenCookie(TOKEN),
 		buildTokenCookie(TOKEN, { sameSite: "Strict" }),
-		buildTokenCookie(TOKEN, { name: "session", path: "/app", maxAgeSeconds: 600, domain: "example.com" }),
+		buildTokenCookie(TOKEN, {
+			name: "session",
+			path: "/app",
+			maxAgeSeconds: 600,
+			domain: "example.com",
+		}),
 	];
 	for (const cookie of variants) {
 		assert.match(cookie, /HttpOnly/);
@@ -90,10 +95,14 @@ test("readTokenCookie throws on an unaccepted source instead of reading as absen
 	assert.throws(
 		() => readTokenCookie(expressReq as never),
 		/new Headers\(req\.headers/,
-		"the error should carry the fix"
+		"the error should carry the fix",
 	);
 	for (const bad of [42, true, [], () => {}, Symbol("x")]) {
-		assert.throws(() => readTokenCookie(bad as never), TypeError, `should reject: ${String(bad)}`);
+		assert.throws(
+			() => readTokenCookie(bad as never),
+			TypeError,
+			`should reject: ${String(bad)}`,
+		);
 	}
 	// An explicit nothing is still a legitimate "no cookie", not a mistake.
 	assert.equal(readTokenCookie(null), undefined);
@@ -123,7 +132,11 @@ test("readTokenCookie refuses a shadowed cookie rather than guessing", () => {
 // silently dropped by the browser.
 test("[LW-http.1] the __Host- rules apply to the prefix in any case", () => {
 	for (const name of ["__HOST-t", "__host-t", "__HoSt-t"]) {
-		assert.throws(() => buildTokenCookie("abc", { name, domain: "example.com" }), TypeError, name);
+		assert.throws(
+			() => buildTokenCookie("abc", { name, domain: "example.com" }),
+			TypeError,
+			name,
+		);
 		assert.throws(() => buildTokenCookie("abc", { name, path: "/api" }), TypeError, name);
 		assert.doesNotThrow(() => buildTokenCookie("abc", { name }));
 	}
@@ -131,7 +144,11 @@ test("[LW-http.1] the __Host- rules apply to the prefix in any case", () => {
 
 test("[LW-http.1] a cookie path with a control character is refused", () => {
 	for (const path of ["/a\r\nSet-Cookie: x=1", "/a\u0000", "/a\u007f", "/a;b"]) {
-		assert.throws(() => buildTokenCookie("abc", { name: "t", path }), TypeError, JSON.stringify(path));
+		assert.throws(
+			() => buildTokenCookie("abc", { name: "t", path }),
+			TypeError,
+			JSON.stringify(path),
+		);
 	}
 	assert.doesNotThrow(() => buildTokenCookie("abc", { name: "t", path: "/api/v1" }));
 });

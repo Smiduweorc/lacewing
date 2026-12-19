@@ -6,12 +6,12 @@
 
 import {
 	defineProfile,
+	type ExpectedJwtProfile,
 	generateKeyPair,
 	generateSecret,
-	SignJWT,
-	type ExpectedJwtProfile,
 	type LacewingKey,
 	type ProfileOptions,
+	SignJWT,
 } from "../../index.js";
 
 export const ISSUER = "https://auth.example.com";
@@ -50,13 +50,9 @@ export function hmacProfile(overrides: Partial<ProfileOptions> = {}): ExpectedJw
 /** Sign a standard, policy-satisfying access token with the given key. */
 export function signValid(
 	key: LacewingKey,
-	build: (b: SignJWT) => SignJWT = (b) => b
+	build: (b: SignJWT) => SignJWT = (b) => b,
 ): Promise<string> {
 	return build(
-		new SignJWT("at+jwt")
-			.issuer(ISSUER)
-			.audience(AUDIENCE)
-			.subject("user-42")
-			.expiresIn("5m")
+		new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).subject("user-42").expiresIn("5m"),
 	).sign(key);
 }

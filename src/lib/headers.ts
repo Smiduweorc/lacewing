@@ -7,9 +7,9 @@
  * because Lacewing supports no header extensions.
  */
 
+import { type ExpectedJwtProfile, type JwtHeader, SetAlg } from "../types.js";
 import { JWTError } from "../util/errors.js";
 import { findAlgorithm } from "./algorithms.js";
-import { SetAlg, type ExpectedJwtProfile, type JwtHeader } from "../types.js";
 
 const KID_MAX_LENGTH = 128;
 const KID_CHARSET = /^[A-Za-z0-9._:-]+$/;
@@ -18,7 +18,16 @@ const KID_CHARSET = /^[A-Za-z0-9._:-]+$/;
 // implement no extensions and RFC 7515 requires rejecting unknown ones. The
 // JWE header refuses the same set; there `zip: DEF` is also a decompression
 // bomb.
-export const FORBIDDEN_PARAMS = ["jku", "x5u", "jwk", "x5c", "x5t", "x5t#S256", "zip", "crit"] as const;
+export const FORBIDDEN_PARAMS = [
+	"jku",
+	"x5u",
+	"jwk",
+	"x5c",
+	"x5t",
+	"x5t#S256",
+	"zip",
+	"crit",
+] as const;
 
 /**
  * Sanitize an untrusted `kid` before it is used for key lookup (§3.10):
@@ -59,13 +68,13 @@ export function validateHeader(raw: unknown, profile: ExpectedJwtProfile): JwtHe
 	if (typeof alg !== "string" || alg.toLowerCase() === "none") {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Algorithm 'none' (or a missing alg) is not allowed"
+			"Algorithm 'none' (or a missing alg) is not allowed",
 		);
 	}
 	if (!profile.alg.some((allowed) => allowed.name === alg)) {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Token algorithm is not in this profile's allowlist"
+			"Token algorithm is not in this profile's allowlist",
 		);
 	}
 	// Defense in depth: defineProfile only stores Lacewing's own descriptors,
@@ -76,14 +85,14 @@ export function validateHeader(raw: unknown, profile: ExpectedJwtProfile): JwtHe
 	if (typeof typ !== "string" || typ.length === 0) {
 		throw new JWTError(
 			"JWT_INVALID",
-			"Token header is missing a typ (explicit typing is mandatory)"
+			"Token header is missing a typ (explicit typing is mandatory)",
 		);
 	}
 	if (normalizeTyp(typ) !== normalizeTyp(profile.typ)) {
 		throw new JWTError(
 			"JWT_CLAIM_VALIDATION_FAILED",
 			"Unexpected token type for this profile",
-			{ claim: "typ" }
+			{ claim: "typ" },
 		);
 	}
 

@@ -6,20 +6,20 @@
  *  - Revoking a token's own jti always causes the next verification to fail.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal, runs } from "../helpers.js";
+import { test } from "node:test";
 import fc from "fast-check";
 import {
-	SignJWT,
-	jwtVerify,
-	unsafeDecode,
 	defineProfile,
-	generateSecret,
-	MemoryRevocationStore,
 	type ExpectedJwtProfile,
+	generateSecret,
+	jwtVerify,
+	MemoryRevocationStore,
 	type RevocationStore,
+	SignJWT,
+	unsafeDecode,
 } from "../../index.js";
+import { refusal, runs } from "../helpers.js";
 
 const ISSUER = "https://auth.example.com";
 const AUDIENCE = "https://api.example.com";
@@ -38,7 +38,12 @@ function profileWith(store: RevocationStore): ExpectedJwtProfile {
 }
 
 function freshToken(): Promise<string> {
-	return new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).subject("user-42").expiresIn("5m").sign(hmac);
+	return new SignJWT("at+jwt")
+		.issuer(ISSUER)
+		.audience(AUDIENCE)
+		.subject("user-42")
+		.expiresIn("5m")
+		.sign(hmac);
 }
 
 const otherJtis = fc.array(fc.string({ minLength: 1, maxLength: 24 }), { maxLength: 6 });
@@ -55,7 +60,7 @@ test("[LW-rev.2] revoking unrelated jtis never affects an untouched token", asyn
 			const { payload } = await jwtVerify(token, profileWith(store));
 			assert.equal(payload.jti, jti);
 		}),
-		{ numRuns: runs(30) }
+		{ numRuns: runs(30) },
 	);
 });
 
@@ -68,6 +73,6 @@ test("[LW-rev.2] revoking a token's own jti always rejects the next verification
 			store.revoke(payload.jti as string, payload.exp);
 			await assert.rejects(jwtVerify(token, profileWith(store)), refusal("JWT_REVOKED"));
 		}),
-		{ numRuns: runs(15) }
+		{ numRuns: runs(15) },
 	);
 });

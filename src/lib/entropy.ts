@@ -11,15 +11,7 @@ import { JWTError } from "../util/errors.js";
 import type { AlgorithmInfo } from "./algorithms.js";
 
 // Substrings that only ever show up in human-chosen secrets.
-const COMMON_WORDS = [
-	"password",
-	"passwort",
-	"secret",
-	"letmein",
-	"qwerty",
-	"changeme",
-	"default",
-];
+const COMMON_WORDS = ["password", "passwort", "secret", "letmein", "qwerty", "changeme", "default"];
 
 function shannonBitsPerByte(bytes: Uint8Array): number {
 	const counts = new Map<number, number>();
@@ -42,7 +34,9 @@ const BASE64URL = /^[A-Za-z0-9_-]+$/;
 const KEYBOARD_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const KEY_POSITIONS = new Map<string, [number, number]>();
 KEYBOARD_ROWS.forEach((row, r) => {
-	[...row].forEach((key, c) => KEY_POSITIONS.set(key, [r, c]));
+	[...row].forEach((key, c) => {
+		KEY_POSITIONS.set(key, [r, c]);
+	});
 });
 
 function areKeyboardNeighbours(a: string, b: string): boolean {
@@ -161,14 +155,14 @@ export function validateHMACSecret(secret: Uint8Array, algorithm: AlgorithmInfo)
 		throw new JWTError(
 			"ENTROPY_CHECK_FAILED",
 			`HMAC secret for ${algorithmName} must be at least ${minBytes} bytes ` +
-				"of cryptographically random data"
+				"of cryptographically random data",
 		);
 	}
 	if (isPasswordLike(secret)) {
 		throw new JWTError(
 			"ENTROPY_CHECK_FAILED",
 			"HMAC secret looks like a human-chosen password; use " +
-				"cryptographically random bytes (e.g. generateSecret())"
+				"cryptographically random bytes (e.g. generateSecret())",
 		);
 	}
 	const printable = secret.every((b) => b >= 0x20 && b <= 0x7e);
@@ -179,14 +173,14 @@ export function validateHMACSecret(secret: Uint8Array, algorithm: AlgorithmInfo)
 	if (!printable && isPeriodic(secret)) {
 		throw new JWTError(
 			"ENTROPY_CHECK_FAILED",
-			"HMAC secret is one short byte pattern repeated; use cryptographically random bytes (e.g. generateSecret())"
+			"HMAC secret is one short byte pattern repeated; use cryptographically random bytes (e.g. generateSecret())",
 		);
 	}
 	if (printable && encodedSecretBits(new TextDecoder().decode(secret)) < minKeyBits) {
 		throw new JWTError(
 			"ENTROPY_CHECK_FAILED",
 			`HMAC secret for ${algorithmName} must encode at least ${minKeyBits} bits; ` +
-				`that is ${Math.ceil(minKeyBits / 4)} hex or ${Math.ceil(minKeyBits / 6)} base64 characters`
+				`that is ${Math.ceil(minKeyBits / 4)} hex or ${Math.ceil(minKeyBits / 6)} base64 characters`,
 		);
 	}
 }

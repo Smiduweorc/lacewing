@@ -1,11 +1,11 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../../helpers.js";
+import { test } from "node:test";
 import { exportJWK as joseExportJWK, generateKeyPair as joseGenerateKeyPair } from "jose";
-import { importKey } from "../../../src/key/import.js";
-import { generateKeyPair, generateSecret } from "../../../src/key/generate.js";
 import { exportKeyJWK, exportKeyPEM } from "../../../src/key/export.js";
+import { generateKeyPair, generateSecret } from "../../../src/key/generate.js";
+import { importKey } from "../../../src/key/import.js";
 import type { StaticJWK } from "../../../src/types.js";
+import { refusal } from "../../helpers.js";
 
 async function es256Jwks(): Promise<{ publicJwk: StaticJWK; privateJwk: StaticJWK }> {
 	const { publicKey, privateKey } = await joseGenerateKeyPair("ES256", {
@@ -41,7 +41,7 @@ test("a JWK declaring a conflicting alg is rejected", async () => {
 	const { publicJwk } = await es256Jwks();
 	await assert.rejects(
 		importKey({ ...publicJwk, alg: "ES384" }, "ES256"),
-		refusal("KEY_TYPE_MISMATCH")
+		refusal("KEY_TYPE_MISMATCH"),
 	);
 });
 
@@ -55,7 +55,7 @@ test("[8725-3.5.2] weak HMAC secrets are rejected at import", async () => {
 	await assert.rejects(importKey("secret123", "HS256"), refusal("ENTROPY_CHECK_FAILED"));
 	await assert.rejects(
 		importKey("password-password-password-password", "HS256"),
-		refusal("ENTROPY_CHECK_FAILED")
+		refusal("ENTROPY_CHECK_FAILED"),
 	);
 });
 
@@ -87,7 +87,7 @@ test("PEM round-trip: private -> PKCS#8, public -> SPKI", async () => {
 test("unsupported PEM types are rejected", async () => {
 	await assert.rejects(
 		importKey("-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----", "PS256"),
-		refusal("KEY_IMPORT_FAILED")
+		refusal("KEY_IMPORT_FAILED"),
 	);
 });
 
@@ -141,10 +141,14 @@ test("[8725-3.5.1] an RSA key under 2048 bits is refused at import, by every pat
 	const weak = generateKeyPairSync("rsa", { modulusLength: 1024 });
 	const spki = weak.publicKey.export({ type: "spki", format: "pem" }) as string;
 	const jwk = weak.publicKey.export({ format: "jwk" }) as StaticJWK;
-	const cryptoKey = weak.publicKey.toCryptoKey({ name: "RSA-PSS", hash: "SHA-256" }, true, ["verify"]);
+	const cryptoKey = weak.publicKey.toCryptoKey({ name: "RSA-PSS", hash: "SHA-256" }, true, [
+		"verify",
+	]);
 	for (const material of [spki, jwk, cryptoKey]) {
 		await assert.rejects(importKey(material, "PS256"), refusal("KEY_TYPE_MISMATCH"));
 	}
 	const strong = generateKeyPairSync("rsa", { modulusLength: 2048 });
-	await assert.doesNotReject(importKey(strong.publicKey.export({ type: "spki", format: "pem" }) as string, "PS256"));
+	await assert.doesNotReject(
+		importKey(strong.publicKey.export({ type: "spki", format: "pem" }) as string, "PS256"),
+	);
 });

@@ -10,21 +10,21 @@
  * refused by `jwtVerify`.
  */
 
-import { resolveAlgorithm, type AlgorithmInfo } from "../lib/algorithms.js";
-import { mintedKind } from "../lib/minted.js";
 import { createLocalJWKSet } from "../jwks/local.js";
 import { createRemoteJWKSet } from "../jwks/remote.js";
 import { isVouchedKeySource } from "../jwks/trusted.js";
-import { buildPolicy, type PolicyOptions } from "./policy.js";
+import { type AlgorithmInfo, resolveAlgorithm } from "../lib/algorithms.js";
+import { mintedKind } from "../lib/minted.js";
 import {
-	isLacewingKey,
 	type ExpectedJwtProfile,
+	isLacewingKey,
 	type KeySource,
 	type LacewingKey,
 	type RemoteJWKS,
 	type StaticJWKS,
 	type TokenPolicy,
 } from "../types.js";
+import { buildPolicy, type PolicyOptions } from "./policy.js";
 
 export interface ProfileOptions extends PolicyOptions {
 	/**
@@ -48,18 +48,16 @@ export function isProfile(value: unknown): value is ExpectedJwtProfile {
 function normalizeKeys(
 	keys: ProfileOptions["keys"],
 	algorithms: readonly AlgorithmInfo[],
-	policy: TokenPolicy
+	policy: TokenPolicy,
 ): KeySource | LacewingKey {
 	if (isLacewingKey(keys)) {
 		if (keys.keyType === "private") {
 			throw new TypeError(
-				"Profiles verify tokens - pass the public key, not the private key"
+				"Profiles verify tokens - pass the public key, not the private key",
 			);
 		}
 		if (!algorithms.some((info) => info.name === (keys.algorithm as string))) {
-			throw new TypeError(
-				"The profile key's algorithm is not in the profile's allowlist"
-			);
+			throw new TypeError("The profile key's algorithm is not in the profile's allowlist");
 		}
 		return keys;
 	}
@@ -67,7 +65,7 @@ function normalizeKeys(
 		if (typeof (keys as KeySource).getVerificationKey === "function") {
 			if (!isVouchedKeySource(keys)) {
 				throw new TypeError(
-					"Custom key sources must be wrapped in unsafeCustomKeySource() - or use createLocalJWKSet/createRemoteJWKSet"
+					"Custom key sources must be wrapped in unsafeCustomKeySource() - or use createLocalJWKSet/createRemoteJWKSet",
 				);
 			}
 			return keys;
@@ -89,7 +87,7 @@ function normalizeKeys(
 		}
 	}
 	throw new TypeError(
-		"Profile keys must be a JWKS document, a { jwksUri } config, a KeySource, or an imported key"
+		"Profile keys must be a JWKS document, a { jwksUri } config, a KeySource, or an imported key",
 	);
 }
 

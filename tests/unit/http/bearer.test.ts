@@ -1,7 +1,7 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../../helpers.js";
+import { test } from "node:test";
 import { parseBearer } from "../../../src/http/bearer.js";
+import { refusal } from "../../helpers.js";
 
 const TOKEN = "eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ4In0.c2ln";
 
@@ -30,7 +30,11 @@ test("[LW-http.2] scheme tricks are rejected", () => {
 		"Bearer ",
 	];
 	for (const value of bad) {
-		assert.throws(() => parseBearer(value), refusal("BEARER_PARSE_FAILED"), `expected rejection: ${JSON.stringify(value)}`);
+		assert.throws(
+			() => parseBearer(value),
+			refusal("BEARER_PARSE_FAILED"),
+			`expected rejection: ${JSON.stringify(value)}`,
+		);
 	}
 });
 
@@ -74,6 +78,6 @@ test("[LW-http.2] there is deliberately no query-string parsing", () => {
 	// The API accepts headers only; a URL never parses.
 	assert.throws(
 		() => parseBearer(`https://api.example.com/?access_token=${TOKEN}`),
-		refusal("BEARER_PARSE_FAILED")
+		refusal("BEARER_PARSE_FAILED"),
 	);
 });

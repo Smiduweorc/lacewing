@@ -36,7 +36,7 @@ function isHeadersLike(value: unknown): value is Headers {
 export function readHeaderValue(
 	source: HeaderSource,
 	header: string,
-	helper: string
+	helper: string,
 ): string | undefined {
 	// An explicit nothing - including the `null` that `Headers.get` itself
 	// returns - is a legitimate "no such header", not a caller mistake.
@@ -54,6 +54,6 @@ export function readHeaderValue(
 		`${helper}() expects a Headers, an object with a .headers (e.g. Request), a raw ` +
 			"header string, or null/undefined. Node-style requests (Express, Fastify, Koa) " +
 			"expose a plain object instead - convert it first: " +
-			"new Headers(req.headers as Record<string, string>)"
+			"new Headers(req.headers as Record<string, string>)",
 	);
 }

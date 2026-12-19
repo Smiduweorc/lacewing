@@ -6,21 +6,21 @@
  * bypassed - and a signing key can never be used to encrypt (different brand).
  */
 
-import { generateKeyPair as joseGenerateKeyPair, importJWK, importPKCS8, importSPKI } from "jose";
-import { JWTError } from "../util/errors.js";
+import { importJWK, importPKCS8, importSPKI, generateKeyPair as joseGenerateKeyPair } from "jose";
+import { decodeBase64url } from "../lib/base64url.js";
 import {
 	getContentEncryptionProperties,
 	getKeyManagementProperties,
 	type JweKeyManagementInfo,
 } from "../lib/jwe_algorithms.js";
-import { decodeBase64url } from "../lib/base64url.js";
-import { assertRsaModulus } from "./import.js";
 import {
 	createLacewingEncryptionKey,
-	SetAlg,
 	type LacewingEncryptionKey,
+	SetAlg,
 	type StaticJWK,
 } from "../types.js";
+import { JWTError } from "../util/errors.js";
+import { assertRsaModulus } from "./import.js";
 
 /** JWK object, PEM string (PKCS#8 / SPKI), raw secret, or a CryptoKey. */
 export type EncryptionKeyMaterial = StaticJWK | string | Uint8Array | CryptoKey;
@@ -34,7 +34,7 @@ function assertSymmetric(info: JweKeyManagementInfo, algorithm: string): void {
 		throw new JWTError(
 			"KEY_TYPE_MISMATCH",
 			`${algorithm} is not an AES key-wrapping algorithm - use ` +
-				(info.kind === "dir" ? "generateDirectKey(enc)" : "generateEncryptionKeyPair()")
+				(info.kind === "dir" ? "generateDirectKey(enc)" : "generateEncryptionKeyPair()"),
 		);
 	}
 }
@@ -46,13 +46,13 @@ function assertSymmetric(info: JweKeyManagementInfo, algorithm: string): void {
  */
 export async function generateEncryptionKeyPair<const Alg extends string>(
 	algorithm: Alg,
-	options: GenerateEncryptionKeyPairOptions = {}
+	options: GenerateEncryptionKeyPairOptions = {},
 ): Promise<{ publicKey: LacewingEncryptionKey<Alg>; privateKey: LacewingEncryptionKey<Alg> }> {
 	const info = getKeyManagementProperties(algorithm);
 	if (info.kind !== "ecdh" && info.kind !== "rsa") {
 		throw new JWTError(
 			"KEY_TYPE_MISMATCH",
-			`${algorithm} is symmetric - use generateEncryptionSecret()/generateDirectKey()`
+			`${algorithm} is symmetric - use generateEncryptionSecret()/generateDirectKey()`,
 		);
 	}
 	const alg = SetAlg(algorithm) as Alg & ReturnType<typeof SetAlg>;
@@ -71,7 +71,7 @@ export async function generateEncryptionKeyPair<const Alg extends string>(
 
 /** Generate a random symmetric key for an AES key-wrapping algorithm (A*KW / A*GCMKW). */
 export function generateEncryptionSecret<const Alg extends string>(
-	algorithm: Alg
+	algorithm: Alg,
 ): LacewingEncryptionKey<Alg> {
 	const info = getKeyManagementProperties(algorithm);
 	assertSymmetric(info, algorithm);
@@ -87,7 +87,7 @@ export function generateEncryptionSecret<const Alg extends string>(
  * from its `enc`: a 32-byte key is for A256GCM/A128CBC-HS256, and so on.
  */
 export function generateDirectKey<const Enc extends string>(
-	enc: Enc
+	enc: Enc,
 ): LacewingEncryptionKey<"dir"> {
 	const info = getContentEncryptionProperties(enc);
 	const alg = SetAlg("dir") as "dir" & ReturnType<typeof SetAlg>;
@@ -96,7 +96,11 @@ export function generateDirectKey<const Enc extends string>(
 	return createLacewingEncryptionKey(alg, "secret", secret);
 }
 
-function importSymmetric(material: EncryptionKeyMaterial, info: JweKeyManagementInfo, algorithm: string): Uint8Array {
+function importSymmetric(
+	material: EncryptionKeyMaterial,
+	info: JweKeyManagementInfo,
+	algorithm: string,
+): Uint8Array {
 	let secret: Uint8Array;
 	if (material instanceof Uint8Array) {
 		secret = material;
@@ -111,20 +115,20 @@ function importSymmetric(material: EncryptionKeyMaterial, info: JweKeyManagement
 	} else {
 		throw new JWTError(
 			"KEY_IMPORT_FAILED",
-			`${algorithm} keys must be a Uint8Array or oct JWK`
+			`${algorithm} keys must be a Uint8Array or oct JWK`,
 		);
 	}
 	// AES key-wrap keys are a fixed size; `dir` keys must match some valid CEK size.
 	if (info.kind === "aeskw" && secret.length !== info.secretBytes) {
 		throw new JWTError(
 			"KEY_TYPE_MISMATCH",
-			`${algorithm} requires a ${info.secretBytes}-byte key`
+			`${algorithm} requires a ${info.secretBytes}-byte key`,
 		);
 	}
 	if (info.kind === "dir" && ![16, 24, 32, 48, 64].includes(secret.length)) {
 		throw new JWTError(
 			"KEY_TYPE_MISMATCH",
-			"A dir key must be 16, 24, 32, 48 or 64 bytes (a valid CEK size)"
+			"A dir key must be 16, 24, 32, 48 or 64 bytes (a valid CEK size)",
 		);
 	}
 	return secret;
@@ -135,32 +139,45 @@ function importSymmetric(material: EncryptionKeyMaterial, info: JweKeyManagement
 const WEBCRYPTO_NAME: Record<"ecdh" | "rsa", string> = { ecdh: "ECDH", rsa: "RSA-OAEP" };
 const EC_CURVES = new Set(["P-256", "P-384", "P-521"]);
 
-function assertAsymmetricFamily(material: EncryptionKeyMaterial, info: JweKeyManagementInfo, algorithm: string): void {
+function assertAsymmetricFamily(
+	material: EncryptionKeyMaterial,
+	info: JweKeyManagementInfo,
+	algorithm: string,
+): void {
 	const family = info.kind as "ecdh" | "rsa";
 	if (material instanceof CryptoKey) {
 		const { name, namedCurve } = material.algorithm as { name: string; namedCurve?: string };
-		if (name !== WEBCRYPTO_NAME[family] || (family === "ecdh" && !EC_CURVES.has(namedCurve ?? ""))) {
-			throw new JWTError("KEY_TYPE_MISMATCH", `CryptoKey algorithm "${name}" cannot be used with ${algorithm}`);
+		if (
+			name !== WEBCRYPTO_NAME[family] ||
+			(family === "ecdh" && !EC_CURVES.has(namedCurve ?? ""))
+		) {
+			throw new JWTError(
+				"KEY_TYPE_MISMATCH",
+				`CryptoKey algorithm "${name}" cannot be used with ${algorithm}`,
+			);
 		}
 		return;
 	}
 	if (typeof material === "object" && material !== null && !(material instanceof Uint8Array)) {
 		const jwk = material as StaticJWK;
 		if (jwk.kty !== info.kty || (family === "ecdh" && !EC_CURVES.has(String(jwk.crv)))) {
-			throw new JWTError("KEY_TYPE_MISMATCH", `This JWK cannot be used with ${algorithm} (expected ${info.kty})`);
+			throw new JWTError(
+				"KEY_TYPE_MISMATCH",
+				`This JWK cannot be used with ${algorithm} (expected ${info.kty})`,
+			);
 		}
 	}
 }
 
 async function importAsymmetricEncryption(
 	material: EncryptionKeyMaterial,
-	algorithm: string
+	algorithm: string,
 ): Promise<{ key: unknown; keyType: "public" | "private" }> {
 	if (material instanceof CryptoKey) {
 		if (material.type !== "public" && material.type !== "private") {
 			throw new JWTError(
 				"KEY_TYPE_MISMATCH",
-				`A secret key cannot be used with ${algorithm}`
+				`A secret key cannot be used with ${algorithm}`,
 			);
 		}
 		return { key: material, keyType: material.type };
@@ -174,7 +191,7 @@ async function importAsymmetricEncryption(
 		}
 		throw new JWTError(
 			"KEY_IMPORT_FAILED",
-			"Unsupported PEM - only PKCS#8 private and SPKI public keys are accepted"
+			"Unsupported PEM - only PKCS#8 private and SPKI public keys are accepted",
 		);
 	}
 	if (typeof material === "object" && material !== null) {
@@ -192,13 +209,17 @@ async function importAsymmetricEncryption(
  */
 export async function importEncryptionKey<const Alg extends string>(
 	material: EncryptionKeyMaterial,
-	algorithm: Alg
+	algorithm: Alg,
 ): Promise<LacewingEncryptionKey<Alg>> {
 	const info = getKeyManagementProperties(algorithm);
 	const alg = SetAlg(algorithm) as Alg & ReturnType<typeof SetAlg>;
 	try {
 		if (info.kty === "oct") {
-			return createLacewingEncryptionKey(alg, "secret", importSymmetric(material, info, algorithm));
+			return createLacewingEncryptionKey(
+				alg,
+				"secret",
+				importSymmetric(material, info, algorithm),
+			);
 		}
 		assertAsymmetricFamily(material, info, algorithm);
 		const { key, keyType } = await importAsymmetricEncryption(material, algorithm);
@@ -207,7 +228,11 @@ export async function importEncryptionKey<const Alg extends string>(
 		if (info.kind === "rsa") assertRsaModulus(key, info.minKeyBits as number, algorithm);
 		return createLacewingEncryptionKey(alg, keyType, key);
 	} catch (cause) {
-		if (cause instanceof JWTError && (cause.code === "KEY_TYPE_MISMATCH" || cause.code === "KEY_IMPORT_FAILED")) throw cause;
+		if (
+			cause instanceof JWTError &&
+			(cause.code === "KEY_TYPE_MISMATCH" || cause.code === "KEY_IMPORT_FAILED")
+		)
+			throw cause;
 		throw new JWTError("KEY_IMPORT_FAILED", "Encryption key import failed", { cause });
 	}
 }

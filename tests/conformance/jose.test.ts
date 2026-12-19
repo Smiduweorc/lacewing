@@ -10,23 +10,23 @@
  * RFC worked examples and non-jose tooling.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../helpers.js";
+import { test } from "node:test";
 import {
-	SignJWT as JoseSignJWT,
-	jwtVerify as joseJwtVerify,
 	EncryptJWT as JoseEncryptJWT,
+	SignJWT as JoseSignJWT,
 	jwtDecrypt as joseJwtDecrypt,
+	jwtVerify as joseJwtVerify,
 } from "jose";
-import { SignJWT } from "../../src/jwt/sign.js";
-import { jwtVerify } from "../../src/jwt/verify.js";
-import { defineProfile } from "../../src/jwt/profile.js";
-import { generateKeyPair } from "../../src/key/generate.js";
-import { EncryptJWT } from "../../src/jwt/encrypt.js";
 import { jwtDecrypt } from "../../src/jwt/decrypt.js";
 import { defineDecryptionProfile } from "../../src/jwt/decryption_profile.js";
+import { EncryptJWT } from "../../src/jwt/encrypt.js";
+import { defineProfile } from "../../src/jwt/profile.js";
+import { SignJWT } from "../../src/jwt/sign.js";
+import { jwtVerify } from "../../src/jwt/verify.js";
 import { generateDirectKey } from "../../src/key/encryption.js";
+import { generateKeyPair } from "../../src/key/generate.js";
+import { refusal } from "../helpers.js";
 
 const ISSUER = "https://auth.example.com";
 const AUDIENCE = "https://api.example.com";

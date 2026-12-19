@@ -9,7 +9,7 @@ with the details.
 
 ## 1. Before you start
 
-Lacewing requires Node 24 or later and is ESM only. There is no CommonJS
+Lacewing requires Node 26 or later and is ESM only. There is no CommonJS
 build and no `require()` path.
 
 ```bash

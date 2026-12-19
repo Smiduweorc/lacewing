@@ -71,7 +71,9 @@ function notAllowed(): JWTError {
  * set, or a descriptor Lacewing handed out (the legacy ones among them).
  * Anything else, a legacy name given as a bare string included, is refused.
  */
-export function resolveAlgorithm<Name extends string>(choice: Name | AlgorithmInfo<Name>): AlgorithmInfo<Name> {
+export function resolveAlgorithm<Name extends string>(
+	choice: Name | AlgorithmInfo<Name>,
+): AlgorithmInfo<Name> {
 	if (typeof choice === "string") {
 		const info = DEFAULT_ALGORITHMS.find((candidate) => candidate.name === choice);
 		if (info === undefined) throw notAllowed();
@@ -80,7 +82,7 @@ export function resolveAlgorithm<Name extends string>(choice: Name | AlgorithmIn
 	if (!ALL_ALGORITHMS.includes(choice)) {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Algorithm descriptors come from Lacewing; a hand-built one is refused"
+			"Algorithm descriptors come from Lacewing; a hand-built one is refused",
 		);
 	}
 	return choice;
@@ -114,7 +116,10 @@ export function isKnownAlgorithmName(name: string): boolean {
  * getAlgorithmProperties("RS256", [LEGACY_RS256]); // { kty: "RSA", minKeyBits: 2048 }
  * ```
  */
-export function getAlgorithmProperties(alg: string, legacy: readonly AlgorithmInfo[] = []): AlgorithmInfo {
+export function getAlgorithmProperties(
+	alg: string,
+	legacy: readonly AlgorithmInfo[] = [],
+): AlgorithmInfo {
 	const allowed = [...DEFAULT_ALGORITHMS, ...legacy.map((info) => resolveAlgorithm(info))];
 	return findAlgorithm(alg, allowed);
 }

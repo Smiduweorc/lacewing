@@ -16,25 +16,25 @@
  */
 
 import { compactVerify } from "jose";
-import { JWTError } from "../util/errors.js";
-import { decodeBase64url } from "../lib/base64url.js";
-import { decodeUTF8 } from "../lib/utf8.js";
-import { MAX_TOKEN_LENGTH } from "../lib/limits.js";
-import { parseJsonObject } from "../lib/json.js";
-import { validateHeader } from "../lib/headers.js";
-import { validateClaims } from "../lib/claims.js";
 import { findAlgorithm } from "../lib/algorithms.js";
+import { decodeBase64url } from "../lib/base64url.js";
+import { validateClaims } from "../lib/claims.js";
 import { validateHMACSecret } from "../lib/entropy.js";
+import { validateHeader } from "../lib/headers.js";
+import { parseJsonObject } from "../lib/json.js";
+import { MAX_TOKEN_LENGTH } from "../lib/limits.js";
+import { decodeUTF8 } from "../lib/utf8.js";
 import { assertNotRevoked } from "../revocation/store.js";
-import { isProfile } from "./profile.js";
 import {
-	isLacewingKey,
 	type ExpectedJwtProfile,
+	isLacewingKey,
 	type JwtHeader,
 	type JwtPayLoad,
 	type ResolvedVerificationKey,
 	type VerifiedJwt,
 } from "../types.js";
+import { JWTError } from "../util/errors.js";
+import { isProfile } from "./profile.js";
 
 function parseSegmentJson(bytes: Uint8Array, what: string): Record<string, unknown> {
 	return parseJsonObject(decodeUTF8(bytes), what);
@@ -42,13 +42,13 @@ function parseSegmentJson(bytes: Uint8Array, what: string): Record<string, unkno
 
 async function resolveKey(
 	profile: ExpectedJwtProfile,
-	header: JwtHeader
+	header: JwtHeader,
 ): Promise<ResolvedVerificationKey> {
 	if (isLacewingKey(profile.keys)) {
 		if ((profile.keys.algorithm as string) !== (header.alg as string)) {
 			throw new JWTError(
 				"ALGORITHM_NOT_ALLOWED",
-				"Token algorithm does not match the profile's key"
+				"Token algorithm does not match the profile's key",
 			);
 		}
 		return { alg: header.alg, key: profile.keys.key };
@@ -60,7 +60,7 @@ async function resolveKey(
 	if ((resolved.alg as string) !== (header.alg as string)) {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Token algorithm does not match the key source's resolved algorithm"
+			"Token algorithm does not match the key source's resolved algorithm",
 		);
 	}
 	const info = findAlgorithm(header.alg, profile.alg);
@@ -96,12 +96,11 @@ async function resolveKey(
  * const { payload } = await jwtVerify(token, profile); // every check passed
  * ```
  */
-export async function jwtVerify(
-	token: string,
-	profile: ExpectedJwtProfile
-): Promise<VerifiedJwt> {
+export async function jwtVerify(token: string, profile: ExpectedJwtProfile): Promise<VerifiedJwt> {
 	if (!isProfile(profile)) {
-		throw new TypeError("jwtVerify needs a profile built by defineProfile(); a hand-built or copied one skips its checks");
+		throw new TypeError(
+			"jwtVerify needs a profile built by defineProfile(); a hand-built or copied one skips its checks",
+		);
 	}
 	if (typeof token !== "string" || token.length === 0) {
 		throw new JWTError("JWT_INVALID", "Token must be a non-empty string");

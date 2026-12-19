@@ -3,24 +3,24 @@
  * convention: the interesting behavior is everything the path refuses to do.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../../helpers.js";
 import { Buffer } from "node:buffer";
+import { test } from "node:test";
 import { CompactEncrypt } from "jose";
 import {
-	EncryptJWT,
-	jwtDecrypt,
 	defineDecryptionProfile,
+	EncryptJWT,
+	type ExpectedDecryptionProfile,
+	generateDirectKey,
 	generateEncryptionKeyPair,
 	generateEncryptionSecret,
-	generateDirectKey,
-	importEncryptionKey,
 	generateSecret,
-	MemoryRevocationStore,
-	type ExpectedDecryptionProfile,
+	importEncryptionKey,
+	jwtDecrypt,
 	type LacewingEncryptionKey,
+	MemoryRevocationStore,
 } from "../../../index.js";
+import { refusal } from "../../helpers.js";
 
 const ISS = "https://auth.example.com";
 const AUD = "https://api.example.com";
@@ -29,11 +29,21 @@ const ecdh = await generateEncryptionKeyPair("ECDH-ES+A256KW", { extractable: tr
 const aeskw = generateEncryptionSecret("A256KW");
 const dir = generateDirectKey("A256GCM");
 
-function profile(key: LacewingEncryptionKey, algs: string[], encs: string[], overrides = {}): ExpectedDecryptionProfile {
+function profile(
+	key: LacewingEncryptionKey,
+	algs: string[],
+	encs: string[],
+	overrides = {},
+): ExpectedDecryptionProfile {
 	return defineDecryptionProfile({
-		typ: "at+jwt", issuer: ISS, audience: AUD,
-		keyManagementAlgorithms: algs, contentEncryptionAlgorithms: encs,
-		key, maxTokenAge: "15m", ...overrides,
+		typ: "at+jwt",
+		issuer: ISS,
+		audience: AUD,
+		keyManagementAlgorithms: algs,
+		contentEncryptionAlgorithms: encs,
+		key,
+		maxTokenAge: "15m",
+		...overrides,
 	});
 }
 
@@ -45,7 +55,11 @@ test("round-trips through the asymmetric, AES-KW and dir families", async () => 
 	];
 	for (const [label, encKey, decKey, alg, enc] of cases) {
 		const token = await new EncryptJWT("at+jwt", { contentEncryption: enc })
-			.issuer(ISS).audience(AUD).subject("user-42").claim("card", "4111111111111111").expiresIn("5m")
+			.issuer(ISS)
+			.audience(AUD)
+			.subject("user-42")
+			.claim("card", "4111111111111111")
+			.expiresIn("5m")
 			.encrypt(encKey);
 		const { header, payload } = await jwtDecrypt(token, profile(decKey, [alg], [enc]));
 		assert.equal(header.alg, alg, label);
@@ -57,48 +71,84 @@ test("round-trips through the asymmetric, AES-KW and dir families", async () => 
 });
 
 test("encrypt() refuses a private key and a raw CryptoKey", async () => {
-	await assert.rejects(new EncryptJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").encrypt(ecdh.privateKey), refusal("KEY_TYPE_MISMATCH"));
+	await assert.rejects(
+		new EncryptJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").encrypt(ecdh.privateKey),
+		refusal("KEY_TYPE_MISMATCH"),
+	);
 	// A bare object is not a LacewingEncryptionKey.
 	await assert.rejects(
-		new EncryptJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").encrypt({} as unknown as LacewingEncryptionKey),
-		TypeError
+		new EncryptJWT("at+jwt")
+			.issuer(ISS)
+			.audience(AUD)
+			.expiresIn("5m")
+			.encrypt({} as unknown as LacewingEncryptionKey),
+		TypeError,
 	);
 });
 
 test("a signing key cannot be used to encrypt (distinct brand)", async () => {
 	const signingKey = generateSecret("HS256");
 	await assert.rejects(
-		new EncryptJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").encrypt(signingKey as unknown as LacewingEncryptionKey),
-		TypeError
+		new EncryptJWT("at+jwt")
+			.issuer(ISS)
+			.audience(AUD)
+			.expiresIn("5m")
+			.encrypt(signingKey as unknown as LacewingEncryptionKey),
+		TypeError,
 	);
 });
 
 test("a tampered ciphertext fails to decrypt", async () => {
-	const token = await new EncryptJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").encrypt(dir);
+	const token = await new EncryptJWT("at+jwt")
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("5m")
+		.encrypt(dir);
 	const parts = token.split(".");
 	// Flip a byte in the ciphertext segment (index 3).
 	const ct = Buffer.from(parts[3] as string, "base64url");
 	ct[0] = (ct[0] as number) ^ 0xff;
 	parts[3] = ct.toString("base64url");
-	await assert.rejects(jwtDecrypt(parts.join("."), profile(dir, ["dir"], ["A256GCM"])), refusal("JWT_INVALID"));
+	await assert.rejects(
+		jwtDecrypt(parts.join("."), profile(dir, ["dir"], ["A256GCM"])),
+		refusal("JWT_INVALID"),
+	);
 });
 
 test("a zip header is rejected before decryption (decompression bomb)", async () => {
-	const header = Buffer.from(JSON.stringify({ alg: "dir", enc: "A256GCM", typ: "at+jwt", zip: "DEF" })).toString("base64url");
+	const header = Buffer.from(
+		JSON.stringify({ alg: "dir", enc: "A256GCM", typ: "at+jwt", zip: "DEF" }),
+	).toString("base64url");
 	const bogus = `${header}..aaaa.bbbb.cccc`;
-	await assert.rejects(jwtDecrypt(bogus, profile(dir, ["dir"], ["A256GCM"])), refusal("JWT_INVALID"));
+	await assert.rejects(
+		jwtDecrypt(bogus, profile(dir, ["dir"], ["A256GCM"])),
+		refusal("JWT_INVALID"),
+	);
 });
 
 test("wrong number of segments is rejected (JWS shape, garbage)", async () => {
-	await assert.rejects(jwtDecrypt("a.b.c", profile(dir, ["dir"], ["A256GCM"])), refusal("JWT_INVALID"));
-	await assert.rejects(jwtDecrypt("a.b.c.d.e.f", profile(dir, ["dir"], ["A256GCM"])), refusal("JWT_INVALID"));
-	await assert.rejects(jwtDecrypt("", profile(dir, ["dir"], ["A256GCM"])), refusal("JWT_INVALID"));
+	await assert.rejects(
+		jwtDecrypt("a.b.c", profile(dir, ["dir"], ["A256GCM"])),
+		refusal("JWT_INVALID"),
+	);
+	await assert.rejects(
+		jwtDecrypt("a.b.c.d.e.f", profile(dir, ["dir"], ["A256GCM"])),
+		refusal("JWT_INVALID"),
+	);
+	await assert.rejects(
+		jwtDecrypt("", profile(dir, ["dir"], ["A256GCM"])),
+		refusal("JWT_INVALID"),
+	);
 });
 
 test("revocation applies to encrypted tokens too, after decryption", async () => {
 	const revocation = new MemoryRevocationStore();
 	const p = profile(dir, ["dir"], ["A256GCM"], { revocation });
-	const token = await new EncryptJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").encrypt(dir);
+	const token = await new EncryptJWT("at+jwt")
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("5m")
+		.encrypt(dir);
 	const { payload } = await jwtDecrypt(token, p);
 	revocation.revoke(payload.jti as string, payload.exp);
 	await assert.rejects(jwtDecrypt(token, p), refusal("JWT_REVOKED"));
@@ -106,7 +156,10 @@ test("revocation applies to encrypted tokens too, after decryption", async () =>
 
 test("importEncryptionKey binds symmetric keys to a size", async () => {
 	// A256KW needs 32 bytes; 16 is refused.
-	await assert.rejects(importEncryptionKey(new Uint8Array(16), "A256KW"), refusal("KEY_TYPE_MISMATCH"));
+	await assert.rejects(
+		importEncryptionKey(new Uint8Array(16), "A256KW"),
+		refusal("KEY_TYPE_MISMATCH"),
+	);
 	const ok = await importEncryptionKey(new Uint8Array(32), "A256KW");
 	assert.equal(ok.algorithm, "A256KW");
 });
@@ -114,8 +167,12 @@ test("importEncryptionKey binds symmetric keys to a size", async () => {
 test("a dir key sized for one enc cannot encrypt under another", async () => {
 	const dir32 = generateDirectKey("A256GCM"); // 32 bytes
 	await assert.rejects(
-		new EncryptJWT("at+jwt", { contentEncryption: "A128GCM" }).issuer(ISS).audience(AUD).expiresIn("5m").encrypt(dir32),
-		refusal("KEY_TYPE_MISMATCH")
+		new EncryptJWT("at+jwt", { contentEncryption: "A128GCM" })
+			.issuer(ISS)
+			.audience(AUD)
+			.expiresIn("5m")
+			.encrypt(dir32),
+		refusal("KEY_TYPE_MISMATCH"),
 	);
 });
 
@@ -128,7 +185,11 @@ test("a dir key sized for one enc cannot encrypt under another", async () => {
 test("[strictness] non-canonical trailing bits are rejected in every JWE segment", async () => {
 	const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 	const p = profile(aeskw, ["A256KW"], ["A256GCM"]);
-	const token = await new EncryptJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").encrypt(aeskw);
+	const token = await new EncryptJWT("at+jwt")
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("5m")
+		.encrypt(aeskw);
 	const segments = token.split(".");
 
 	let exercised = 0;
@@ -146,7 +207,11 @@ test("[strictness] non-canonical trailing bits are rejected in every JWE segment
 		assert.notEqual(variant, segment);
 
 		const mutated = segments.map((s, n) => (n === i ? variant : s)).join(".");
-		await assert.rejects(jwtDecrypt(mutated, p), refusal("JWT_INVALID"), `segment ${i} accepted a non-canonical twin`);
+		await assert.rejects(
+			jwtDecrypt(mutated, p),
+			refusal("JWT_INVALID"),
+			`segment ${i} accepted a non-canonical twin`,
+		);
 		exercised++;
 	}
 	// The header, the A256KW encrypted key and the tag always have slack.
@@ -163,7 +228,8 @@ test("a decrypted payload carrying an own __proto__ member is rejected", async (
 	await assert.rejects(jwtDecrypt(token, profile(dir, ["dir"], ["A256GCM"])), {
 		name: "JWTError",
 		code: "JWT_INVALID",
-		message: "lacewing: Token payload contains the member name \"__proto__\", which can pollute object prototypes",
+		message:
+			'lacewing: Token payload contains the member name "__proto__", which can pollute object prototypes',
 	});
 });
 
@@ -172,10 +238,20 @@ test("a decrypted payload carrying an own __proto__ member is rejected", async (
 test("[LW-enc.1] an encryption key from the wrong family, curve or size is refused at import", async () => {
 	const { generateKeyPairSync } = await import("node:crypto");
 	const subtle = globalThis.crypto.subtle;
-	const ecdsa = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+	const ecdsa = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+		"sign",
+		"verify",
+	]);
 	const x25519 = generateKeyPairSync("x25519").publicKey.toCryptoKey("X25519", true, []);
 	const pss = await subtle.generateKey(
-		{ name: "RSA-PSS", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]
+		{
+			name: "RSA-PSS",
+			modulusLength: 2048,
+			publicExponent: new Uint8Array([1, 0, 1]),
+			hash: "SHA-256",
+		},
+		true,
+		["sign", "verify"],
 	);
 	const weakRsa = generateKeyPairSync("rsa", { modulusLength: 1024 });
 	const cases: Array<[string, unknown, string]> = [
@@ -184,15 +260,29 @@ test("[LW-enc.1] an encryption key from the wrong family, curve or size is refus
 		["RSA JWK for ECDH", { kty: "RSA", n: "AQAB", e: "AQAB" }, "ECDH-ES"],
 		["OKP JWK for ECDH", { kty: "OKP", crv: "X25519", x: "AAAA" }, "ECDH-ES+A256KW"],
 		["RSA-PSS CryptoKey for OAEP", pss.publicKey, "RSA-OAEP-256"],
-		["RSA-1024 PEM for OAEP", weakRsa.publicKey.export({ type: "spki", format: "pem" }), "RSA-OAEP-256"],
+		[
+			"RSA-1024 PEM for OAEP",
+			weakRsa.publicKey.export({ type: "spki", format: "pem" }),
+			"RSA-OAEP-256",
+		],
 		["RSA-1024 JWK for OAEP", weakRsa.publicKey.export({ format: "jwk" }), "RSA-OAEP-256"],
 	];
 	for (const [name, material, alg] of cases) {
-		await assert.rejects(importEncryptionKey(material as never, alg), refusal("KEY_TYPE_MISMATCH"), name);
+		await assert.rejects(
+			importEncryptionKey(material as never, alg),
+			refusal("KEY_TYPE_MISMATCH"),
+			name,
+		);
 	}
 	const good = await generateEncryptionKeyPair("ECDH-ES+A256KW", { extractable: true });
-	const p384 = generateKeyPairSync("ec", { namedCurve: "P-384" }).publicKey.toCryptoKey({ name: "ECDH", namedCurve: "P-384" }, true, []);
-	await assert.doesNotReject(importEncryptionKey(good.publicKey.key as CryptoKey, "ECDH-ES+A256KW"));
+	const p384 = generateKeyPairSync("ec", { namedCurve: "P-384" }).publicKey.toCryptoKey(
+		{ name: "ECDH", namedCurve: "P-384" },
+		true,
+		[],
+	);
+	await assert.doesNotReject(
+		importEncryptionKey(good.publicKey.key as CryptoKey, "ECDH-ES+A256KW"),
+	);
 	await assert.doesNotReject(importEncryptionKey(p384, "ECDH-ES"));
 });
 

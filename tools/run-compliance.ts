@@ -8,8 +8,8 @@
 
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
@@ -19,7 +19,7 @@ const GATE = join(HERE, "compliance-gate.ts");
 const test = spawnSync(
 	process.execPath,
 	["--import", "tsx", "--test", "--test-reporter=tap", "tests/**/*.test.ts"],
-	{ cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+	{ cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
 
 const tap = (test.stdout ?? "") + (test.stderr ?? "");

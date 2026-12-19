@@ -4,22 +4,22 @@
  * then checks that a caller who did not is still refused, in this process.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import { generateKeyPair as joseGenerateKeyPair, SignJWT as JoseSignJWT } from "jose";
-import { refusal } from "../../helpers.js";
-import * as rsa from "../../../src/legacy/rsa.js";
-import * as rs256 from "../../../src/legacy/rs256.js";
-import { LEGACY_RS256, LEGACY_RS384, LEGACY_RS512, LEGACY_RSA } from "../../../src/legacy/rsa.js";
-import { importKey } from "../../../src/key/import.js";
-import { exportKeyJWK } from "../../../src/key/export.js";
-import { generateKeyPair } from "../../../src/key/generate.js";
+import { test } from "node:test";
+import { SignJWT as JoseSignJWT, generateKeyPair as joseGenerateKeyPair } from "jose";
+import { getAlgorithmProperties } from "../../../src/extension.js";
 import { defineProfile } from "../../../src/jwt/profile.js";
 import { jwtVerify } from "../../../src/jwt/verify.js";
-import { getAlgorithmProperties } from "../../../src/extension.js";
+import { exportKeyJWK } from "../../../src/key/export.js";
+import { generateKeyPair } from "../../../src/key/generate.js";
+import { importKey } from "../../../src/key/import.js";
+import * as rs256 from "../../../src/legacy/rs256.js";
+import * as rsa from "../../../src/legacy/rsa.js";
+import { LEGACY_RS256, LEGACY_RS384, LEGACY_RS512, LEGACY_RSA } from "../../../src/legacy/rsa.js";
 import type { AlgorithmInfo } from "../../../src/lib/algorithms.js";
 import type { StaticJWK } from "../../../src/types.js";
+import { refusal } from "../../helpers.js";
 
 const ISSUER = "https://legacy-idp.example.com";
 const AUDIENCE = "https://api.example.com";
@@ -37,12 +37,27 @@ async function legacyToken(alg: string): Promise<{ token: string; publicKey: Cry
 	return { token, publicKey };
 }
 
-function profileFor(algorithms: ReadonlyArray<string | AlgorithmInfo>, keys: Parameters<typeof defineProfile>[0]["keys"]): ReturnType<typeof defineProfile> {
-	return defineProfile({ typ: "at+jwt", issuer: ISSUER, audience: AUDIENCE, algorithms, keys, maxTokenAge: "15m" });
+function profileFor(
+	algorithms: ReadonlyArray<string | AlgorithmInfo>,
+	keys: Parameters<typeof defineProfile>[0]["keys"],
+): ReturnType<typeof defineProfile> {
+	return defineProfile({
+		typ: "at+jwt",
+		issuer: ISSUER,
+		audience: AUDIENCE,
+		algorithms,
+		keys,
+		maxTokenAge: "15m",
+	});
 }
 
 test("the legacy modules export descriptors only, and the rs256 entry re-exports the same object", () => {
-	assert.deepEqual(Object.keys(rsa).sort(), ["LEGACY_RS256", "LEGACY_RS384", "LEGACY_RS512", "LEGACY_RSA"]);
+	assert.deepEqual(Object.keys(rsa).sort(), [
+		"LEGACY_RS256",
+		"LEGACY_RS384",
+		"LEGACY_RS512",
+		"LEGACY_RSA",
+	]);
 	assert.deepEqual(Object.keys(rs256), ["LEGACY_RS256"]);
 	assert.equal(rs256.LEGACY_RS256, LEGACY_RS256);
 	assert.deepEqual(LEGACY_RSA, [LEGACY_RS256, LEGACY_RS384, LEGACY_RS512]);
@@ -73,7 +88,10 @@ for (const descriptor of [LEGACY_RS256, LEGACY_RS384, LEGACY_RS512]) {
 
 test("[8725-3.2.3] a profile listing a legacy descriptor verifies through a JWKS too", async () => {
 	const { token, publicKey } = await legacyToken("RS256");
-	const jwk = { ...(await exportKeyJWK(await importKey(publicKey, LEGACY_RS256))), kid: "legacy" };
+	const jwk = {
+		...(await exportKeyJWK(await importKey(publicKey, LEGACY_RS256))),
+		kid: "legacy",
+	};
 	const profile = profileFor(LEGACY_RSA, { keys: [jwk] });
 	const verified = await jwtVerify(token, profile);
 	assert.equal(verified.header.alg, "RS256");

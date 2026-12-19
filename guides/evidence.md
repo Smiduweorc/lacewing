@@ -9,7 +9,7 @@ title: Evidence
 Every RFC 8725 (JWT Best Current Practices) requirement a library can check,
 and every Lacewing guarantee the docs make, is a row in
 `tests/compliance/requirements.json`. Tests name the rows they prove in their
-titles (`[8725-3.1.1] ...`), and `npm run compliance` runs the suite and fails
+titles (`[8725-3.1.1] ...`), and `bun run compliance` runs the suite and fails
 if any row has no passing test. It writes the matrix to `compliance-report.md`.
 
 ## Whose code does the cryptography

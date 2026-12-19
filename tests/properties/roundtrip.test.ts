@@ -5,19 +5,19 @@
  * about saying no.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import fc from "fast-check";
-import { runs } from "../helpers.js";
 import {
-	SignJWT,
-	jwtVerify,
 	defineProfile,
+	type ExpectedJwtProfile,
 	generateKeyPair,
 	generateSecret,
+	jwtVerify,
 	type LacewingKey,
-	type ExpectedJwtProfile,
+	SignJWT,
 } from "../../index.js";
+import { runs } from "../helpers.js";
 
 const ISSUER = "https://auth.example.com";
 const AUDIENCE = "https://api.example.com";
@@ -48,9 +48,11 @@ const cases: Array<{ alg: string; sign: LacewingKey; verify: LacewingKey }> = [
 // interferes with a legitimate round-trip.
 const safeKey = fc.integer({ min: 0, max: 100_000 }).map((n) => `u_${n}`);
 const safeValue = fc.oneof(
-	fc.array(fc.constantFrom(..."abcdefghijklm".split("")), { maxLength: 12 }).map((a) => a.join("")),
+	fc
+		.array(fc.constantFrom(..."abcdefghijklm".split("")), { maxLength: 12 })
+		.map((a) => a.join("")),
 	fc.integer({ min: -1_000_000, max: 1_000_000 }),
-	fc.boolean()
+	fc.boolean(),
 );
 const customClaims = fc.dictionary(safeKey, safeValue, { maxKeys: 6 });
 
@@ -59,8 +61,13 @@ for (const { alg, sign, verify } of cases) {
 		const profile = profileFor(alg, verify);
 		await fc.assert(
 			fc.asyncProperty(customClaims, async (extra) => {
-				let builder = new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).subject("user-42").expiresIn("5m");
-				for (const [name, value] of Object.entries(extra)) builder = builder.claim(name, value);
+				let builder = new SignJWT("at+jwt")
+					.issuer(ISSUER)
+					.audience(AUDIENCE)
+					.subject("user-42")
+					.expiresIn("5m");
+				for (const [name, value] of Object.entries(extra))
+					builder = builder.claim(name, value);
 				const token = await builder.sign(sign);
 				const { payload, header } = await jwtVerify(token, profile);
 				assert.equal(header.alg, alg);
@@ -69,7 +76,7 @@ for (const { alg, sign, verify } of cases) {
 					assert.deepEqual(payload[name], value, `claim ${name} survived`);
 				}
 			}),
-			{ numRuns: runs(30) }
+			{ numRuns: runs(30) },
 		);
 	});
 }

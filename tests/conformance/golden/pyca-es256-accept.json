@@ -16,15 +16,10 @@
 		"typ": "at+jwt",
 		"issuer": "https://auth.example.com",
 		"audience": "https://api.example.com",
-		"algorithms": [
-			"ES256"
-		],
+		"algorithms": ["ES256"],
 		"maxTokenAge": "15m"
 	},
-	"relatedRequirements": [
-		"8725-3.1.1",
-		"8725-3.4.1"
-	],
+	"relatedRequirements": ["8725-3.1.1", "8725-3.4.1"],
 	"expect": {
 		"outcome": "accept",
 		"claims": {

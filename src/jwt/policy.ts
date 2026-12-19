@@ -7,9 +7,9 @@
  */
 
 import { parseDuration } from "../lib/duration.js";
-import { requireClock, type Clock } from "../util/clock.js";
-import { requireOnEvent, type OnEvent } from "../util/events.js";
-import { toSeconds, type RevocationStore, type TokenPolicy, type ValidateClaim } from "../types.js";
+import { type RevocationStore, type TokenPolicy, toSeconds, type ValidateClaim } from "../types.js";
+import { type Clock, requireClock } from "../util/clock.js";
+import { type OnEvent, requireOnEvent } from "../util/events.js";
 
 const DEFAULT_CLOCK_SKEW_SECONDS = 5;
 const MAX_CLOCK_SKEW_SECONDS = 30;
@@ -76,21 +76,25 @@ export function buildPolicy(options: PolicyOptions, label: string): TokenPolicy 
 	}
 	if (maxTokenAge > MAX_TOKEN_AGE_SECONDS && options.unsafeAllowLongTokenAge !== true) {
 		throw new TypeError(
-			`${label} maxTokenAge is capped at 30 days - set unsafeAllowLongTokenAge to go beyond`
+			`${label} maxTokenAge is capped at 30 days - set unsafeAllowLongTokenAge to go beyond`,
 		);
 	}
 	const maxClockSkew = parseDuration(options.maxClockSkew ?? DEFAULT_CLOCK_SKEW_SECONDS);
 	const skewCap =
-		options.unsafeAllowLargeClockSkew === true ? UNSAFE_MAX_CLOCK_SKEW_SECONDS : MAX_CLOCK_SKEW_SECONDS;
+		options.unsafeAllowLargeClockSkew === true
+			? UNSAFE_MAX_CLOCK_SKEW_SECONDS
+			: MAX_CLOCK_SKEW_SECONDS;
 	if (maxClockSkew > skewCap) {
 		throw new TypeError(
 			skewCap === MAX_CLOCK_SKEW_SECONDS
 				? `${label} maxClockSkew is capped at ${MAX_CLOCK_SKEW_SECONDS} seconds - set unsafeAllowLargeClockSkew to allow up to ${UNSAFE_MAX_CLOCK_SKEW_SECONDS}`
-				: `${label} maxClockSkew is capped at ${UNSAFE_MAX_CLOCK_SKEW_SECONDS} seconds`
+				: `${label} maxClockSkew is capped at ${UNSAFE_MAX_CLOCK_SKEW_SECONDS} seconds`,
 		);
 	}
 	const maxTokenLifetime =
-		options.maxTokenLifetime === undefined ? undefined : parseDuration(options.maxTokenLifetime);
+		options.maxTokenLifetime === undefined
+			? undefined
+			: parseDuration(options.maxTokenLifetime);
 	if (maxTokenLifetime !== undefined && maxTokenLifetime < 1) {
 		throw new TypeError(`${label} maxTokenLifetime must be at least one second`);
 	}

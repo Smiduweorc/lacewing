@@ -3,7 +3,7 @@
  * `"15m"`; everything internal works in branded {@link DurationSeconds}.
  */
 
-import { toSeconds, type DurationSeconds } from "../types.js";
+import { type DurationSeconds, toSeconds } from "../types.js";
 
 const DURATION = /^(\d{1,9})(s|m|h|d)$/;
 
@@ -19,12 +19,12 @@ export function parseDuration(value: number | string): DurationSeconds {
 		return toSeconds(value);
 	}
 	if (typeof value !== "string") {
-		throw new TypeError("Duration must be a number of seconds or a string like \"15m\"");
+		throw new TypeError('Duration must be a number of seconds or a string like "15m"');
 	}
 	const match = DURATION.exec(value.trim());
 	if (match === null) {
 		throw new TypeError(
-			`Invalid duration "${value}" - use seconds or "30s" / "15m" / "1h" / "7d"`
+			`Invalid duration "${value}" - use seconds or "30s" / "15m" / "1h" / "7d"`,
 		);
 	}
 	const [, amount, unit] = match;

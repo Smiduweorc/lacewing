@@ -12,25 +12,25 @@
  * become a new fixture here first (red), then a fix (green).
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
-	defineProfile,
-	jwtVerify,
-	parseBearer,
-	importKey,
-	generateKeyPair,
 	defineDecryptionProfile,
-	jwtDecrypt,
-	importEncryptionKey,
+	defineProfile,
 	EncryptJWT,
 	type ExpectedJwtProfile,
+	generateKeyPair,
+	importEncryptionKey,
+	importKey,
 	type JWTErrorCode,
+	jwtDecrypt,
+	jwtVerify,
+	parseBearer,
 } from "../../index.js";
 import {
 	b64uJson,
@@ -64,14 +64,24 @@ const AUDIENCE = "https://api.example.com";
 function profileFor(kind: string): ExpectedJwtProfile {
 	const base = { issuer: ISSUER, audience: AUDIENCE, maxTokenAge: "15m" as const };
 	switch (kind) {
-	case "hmac":
-		return defineProfile({ ...base, typ: "at+jwt", algorithms: ["HS256"], keys: hmacKey });
-	case "eddsa":
-		return defineProfile({ ...base, typ: "at+jwt", algorithms: ["EdDSA"], keys: eddsa.publicKey });
-	case "es256":
-		return defineProfile({ ...base, typ: "at+jwt", algorithms: ["ES256"], keys: es256.publicKey });
-	default:
-		throw new Error(`unknown profile kind: ${kind}`);
+		case "hmac":
+			return defineProfile({ ...base, typ: "at+jwt", algorithms: ["HS256"], keys: hmacKey });
+		case "eddsa":
+			return defineProfile({
+				...base,
+				typ: "at+jwt",
+				algorithms: ["EdDSA"],
+				keys: eddsa.publicKey,
+			});
+		case "es256":
+			return defineProfile({
+				...base,
+				typ: "at+jwt",
+				algorithms: ["ES256"],
+				keys: es256.publicKey,
+			});
+		default:
+			throw new Error(`unknown profile kind: ${kind}`);
 	}
 }
 
@@ -100,17 +110,48 @@ interface Vector {
 type Recipe =
 	| { kind: "literal"; token: string }
 	| { kind: "bearer"; header: string }
-	| { kind: "unsigned"; header: Record<string, unknown>; claims?: Record<string, unknown>; nowClaims?: Record<string, number>; signature?: string }
-	| { kind: "hmac"; header: Record<string, unknown>; claims?: Record<string, unknown>; nowClaims?: Record<string, number>; secret?: "hmac" | "other"; alg?: string }
-	| { kind: "hmacRaw"; headerJson: string; payloadJson: string; secret?: "hmac" | "other"; alg?: string }
+	| {
+			kind: "unsigned";
+			header: Record<string, unknown>;
+			claims?: Record<string, unknown>;
+			nowClaims?: Record<string, number>;
+			signature?: string;
+	  }
+	| {
+			kind: "hmac";
+			header: Record<string, unknown>;
+			claims?: Record<string, unknown>;
+			nowClaims?: Record<string, number>;
+			secret?: "hmac" | "other";
+			alg?: string;
+	  }
+	| {
+			kind: "hmacRaw";
+			headerJson: string;
+			payloadJson: string;
+			secret?: "hmac" | "other";
+			alg?: string;
+	  }
 	// A five-segment token with an attacker-chosen header; validation must
 	// reject it before ever touching the (dummy) crypto segments.
-	| { kind: "jweCrafted"; header: Record<string, unknown>; segments?: [string, string, string, string] }
+	| {
+			kind: "jweCrafted";
+			header: Record<string, unknown>;
+			segments?: [string, string, string, string];
+	  }
 	// A real encryption under the corpus dir key, optionally tampered with
 	// after the fact.
-	| { kind: "jweEncrypted"; enc?: string; claims?: Record<string, unknown>; tamper?: "ciphertext" | "tag" };
+	| {
+			kind: "jweEncrypted";
+			enc?: string;
+			claims?: Record<string, unknown>;
+			tamper?: "ciphertext" | "tag";
+	  };
 
-function buildPayload(claims?: Record<string, unknown>, nowClaims?: Record<string, number>): Record<string, unknown> {
+function buildPayload(
+	claims?: Record<string, unknown>,
+	nowClaims?: Record<string, number>,
+): Record<string, unknown> {
 	const payload = standardClaims(claims ?? {});
 	if (nowClaims !== undefined) {
 		const now = nowSeconds();
@@ -135,35 +176,55 @@ function flipByteInSegment(token: string, index: number): string {
 
 async function assembleToken(recipe: Recipe): Promise<string> {
 	switch (recipe.kind) {
-	case "literal":
-		return recipe.token;
-	case "bearer":
-		return recipe.header;
-	case "unsigned":
-		return craftUnsignedToken(recipe.header, buildPayload(recipe.claims, recipe.nowClaims), recipe.signature ?? "");
-	case "hmac":
-		return craftHmacToken(recipe.header, buildPayload(recipe.claims, recipe.nowClaims), secretOf(recipe.secret), recipe.alg ?? "HS256");
-	case "hmacRaw":
-		return craftHmacTokenRaw(recipe.headerJson, recipe.payloadJson, secretOf(recipe.secret), recipe.alg ?? "HS256");
-	case "jweCrafted":
-		return [b64uJson(recipe.header), ...(recipe.segments ?? ["", "aXY", "Y3Q", "dGFn"])].join(".");
-	case "jweEncrypted": {
-		const builder = new EncryptJWT("at+jwt", { contentEncryption: recipe.enc ?? "A256GCM" })
-			.issuer(ISSUER)
-			.audience(AUDIENCE)
-			.subject("user-42")
-			.expiresIn("5m");
-		for (const [name, value] of Object.entries(recipe.claims ?? {})) builder.claim(name, value);
-		const token = await builder.encrypt(dirKey);
-		if (recipe.tamper === "ciphertext") return flipByteInSegment(token, 3);
-		if (recipe.tamper === "tag") return flipByteInSegment(token, 4);
-		return token;
-	}
+		case "literal":
+			return recipe.token;
+		case "bearer":
+			return recipe.header;
+		case "unsigned":
+			return craftUnsignedToken(
+				recipe.header,
+				buildPayload(recipe.claims, recipe.nowClaims),
+				recipe.signature ?? "",
+			);
+		case "hmac":
+			return craftHmacToken(
+				recipe.header,
+				buildPayload(recipe.claims, recipe.nowClaims),
+				secretOf(recipe.secret),
+				recipe.alg ?? "HS256",
+			);
+		case "hmacRaw":
+			return craftHmacTokenRaw(
+				recipe.headerJson,
+				recipe.payloadJson,
+				secretOf(recipe.secret),
+				recipe.alg ?? "HS256",
+			);
+		case "jweCrafted":
+			return [
+				b64uJson(recipe.header),
+				...(recipe.segments ?? ["", "aXY", "Y3Q", "dGFn"]),
+			].join(".");
+		case "jweEncrypted": {
+			const builder = new EncryptJWT("at+jwt", { contentEncryption: recipe.enc ?? "A256GCM" })
+				.issuer(ISSUER)
+				.audience(AUDIENCE)
+				.subject("user-42")
+				.expiresIn("5m");
+			for (const [name, value] of Object.entries(recipe.claims ?? {}))
+				builder.claim(name, value);
+			const token = await builder.encrypt(dirKey);
+			if (recipe.tamper === "ciphertext") return flipByteInSegment(token, 3);
+			if (recipe.tamper === "tag") return flipByteInSegment(token, 4);
+			return token;
+		}
 	}
 }
 
 const VECTORS_DIR = join(dirname(fileURLToPath(import.meta.url)), "vectors");
-const files = readdirSync(VECTORS_DIR).filter((f) => f.endsWith(".json")).sort();
+const files = readdirSync(VECTORS_DIR)
+	.filter((f) => f.endsWith(".json"))
+	.sort();
 
 assert.ok(files.length > 0, "the attack corpus must not be empty");
 
@@ -175,7 +236,10 @@ for (const file of files) {
 		// The JSON cast is unchecked at runtime: a typo'd target must fail
 		// loudly, not fall through to the verify path.
 		const target: string = vector.target ?? "verify";
-		assert.ok(["verify", "bearer", "decrypt"].includes(target), `${file}: unknown target "${target}"`);
+		assert.ok(
+			["verify", "bearer", "decrypt"].includes(target),
+			`${file}: unknown target "${target}"`,
+		);
 
 		const token = await assembleToken(vector.recipe);
 
@@ -184,7 +248,10 @@ for (const file of files) {
 			// Hygiene: a rejection message must never echo raw token content.
 			for (const segment of token.split(".")) {
 				if (segment.length >= 12) {
-					assert.ok(!(error as Error).message.includes(segment), `${file}: error message leaked a token segment`);
+					assert.ok(
+						!(error as Error).message.includes(segment),
+						`${file}: error message leaked a token segment`,
+					);
 				}
 			}
 			return true;

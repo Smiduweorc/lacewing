@@ -5,11 +5,11 @@
  * length cap means a huge input is rejected cheaply rather than parsed.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import fc from "fast-check";
+import { defineProfile, generateSecret, JWTError, jwtVerify } from "../../index.js";
 import { runs } from "../helpers.js";
-import { jwtVerify, defineProfile, generateSecret, JWTError } from "../../index.js";
 
 const profile = defineProfile({
 	typ: "at+jwt",
@@ -24,11 +24,14 @@ test("arbitrary strings never verify - they reject with a typed error", async ()
 	await fc.assert(
 		fc.asyncProperty(fc.string({ maxLength: 4096 }), async (garbage) => {
 			await assert.rejects(jwtVerify(garbage, profile), (error) => {
-				assert.ok(error instanceof JWTError, `expected a JWTError, got ${(error as Error)?.constructor?.name}`);
+				assert.ok(
+					error instanceof JWTError,
+					`expected a JWTError, got ${(error as Error)?.constructor?.name}`,
+				);
 				return true;
 			});
 		}),
-		{ numRuns: runs(200) }
+		{ numRuns: runs(200) },
 	);
 });
 
@@ -41,7 +44,7 @@ test("dotted three-segment garbage (right shape, wrong content) still rejects ty
 				return true;
 			});
 		}),
-		{ numRuns: runs(200) }
+		{ numRuns: runs(200) },
 	);
 });
 

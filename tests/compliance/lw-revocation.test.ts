@@ -5,21 +5,23 @@
  * closed.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
-	SignJWT,
 	jwtVerify,
-	unsafeDecode,
 	MemoryRevocationStore,
 	type RevocationStore,
+	SignJWT,
 	type TokenRevocationContext,
+	unsafeDecode,
 } from "../../index.js";
-import { craftHmacToken, nowSeconds, standardClaims, refusal } from "../helpers.js";
-import { AUDIENCE, ISSUER, hmac, hmacProfile } from "./_shared.js";
+import { craftHmacToken, nowSeconds, refusal, standardClaims } from "../helpers.js";
+import { AUDIENCE, hmac, hmacProfile, ISSUER } from "./_shared.js";
 
 function sign(build: (b: SignJWT) => SignJWT = (b) => b): Promise<string> {
-	return build(new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).expiresIn("5m")).sign(hmac);
+	return build(new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).expiresIn("5m")).sign(
+		hmac,
+	);
 }
 
 /** A store that records every call, so we can assert *when* it is consulted. */
@@ -72,7 +74,7 @@ test("[LW-rev.3] the store is never consulted for a token that fails signature o
 	const expired = craftHmacToken(
 		{ alg: "HS256", typ: "at+jwt" },
 		standardClaims({ iat: now - 600, exp: now - 300 }),
-		hmac.key as Uint8Array
+		hmac.key as Uint8Array,
 	);
 	await assert.rejects(jwtVerify(expired, profile), refusal("JWT_EXPIRED"));
 	assert.equal(store.calls.length, 0, "an expired token must not reach the store");
@@ -89,7 +91,10 @@ test("[LW-rev.4] a store that errors fails closed", async () => {
 		},
 	};
 	const token = await sign();
-	await assert.rejects(jwtVerify(token, hmacProfile({ revocation: exploding })), refusal("REVOCATION_CHECK_FAILED"));
+	await assert.rejects(
+		jwtVerify(token, hmacProfile({ revocation: exploding })),
+		refusal("REVOCATION_CHECK_FAILED"),
+	);
 });
 
 test("[LW-rev.4] failing open is possible, but only through a deliberately ugly flag", async () => {

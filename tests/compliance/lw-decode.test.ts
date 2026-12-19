@@ -5,15 +5,19 @@
  * logic. The compile-time half of this proof lives in `tests/types/`.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../helpers.js";
 import { Buffer } from "node:buffer";
-import { SignJWT, jwtVerify, unsafeDecode, type VerifiedJwt } from "../../index.js";
-import { AUDIENCE, ISSUER, hmac, hmacProfile } from "./_shared.js";
+import { test } from "node:test";
+import { jwtVerify, SignJWT, unsafeDecode, type VerifiedJwt } from "../../index.js";
+import { refusal } from "../helpers.js";
+import { AUDIENCE, hmac, hmacProfile, ISSUER } from "./_shared.js";
 
 test("[LW-decode.1] unsafeDecode reads tampered and expired tokens - and jwtVerify still refuses them", async () => {
-	const token = await new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).expiresIn("5m").sign(hmac);
+	const token = await new SignJWT("at+jwt")
+		.issuer(ISSUER)
+		.audience(AUDIENCE)
+		.expiresIn("5m")
+		.sign(hmac);
 	const [h, p] = token.split(".") as [string, string, string];
 	const tampered = `${h}.${p}.AAAA`;
 
@@ -25,7 +29,11 @@ test("[LW-decode.1] unsafeDecode reads tampered and expired tokens - and jwtVeri
 });
 
 test("[LW-decode.1] the decoded result is branded Untrusted and cannot be used as a VerifiedJwt", async () => {
-	const token = await new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).expiresIn("5m").sign(hmac);
+	const token = await new SignJWT("at+jwt")
+		.issuer(ISSUER)
+		.audience(AUDIENCE)
+		.expiresIn("5m")
+		.sign(hmac);
 	const untrusted = unsafeDecode(token);
 	// @ts-expect-error - UntrustedJwt is not assignable to VerifiedJwt. If this
 	// line ever compiles, the brand has been broken and the gate must fail.
@@ -41,7 +49,12 @@ test("[LW-decode.1] unsafeDecode still refuses structurally malformed tokens", (
 });
 
 test("[LW-decode.1] unsafeDecode refuses a __proto__ member name like any other malformed token", () => {
-	const header = Buffer.from("{\"alg\":\"EdDSA\",\"typ\":\"at+jwt\"}").toString("base64url");
-	const payload = Buffer.from("{\"sub\":\"user-42\",\"__proto__\":{\"isAdmin\":true}}").toString("base64url");
-	assert.throws(() => unsafeDecode(`${header}.${payload}.c2ln`), { name: "JWTError", code: "JWT_INVALID" });
+	const header = Buffer.from('{"alg":"EdDSA","typ":"at+jwt"}').toString("base64url");
+	const payload = Buffer.from('{"sub":"user-42","__proto__":{"isAdmin":true}}').toString(
+		"base64url",
+	);
+	assert.throws(() => unsafeDecode(`${header}.${payload}.c2ln`), {
+		name: "JWTError",
+		code: "JWT_INVALID",
+	});
 });

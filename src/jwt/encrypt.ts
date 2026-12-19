@@ -10,13 +10,20 @@
  */
 
 import { CompactEncrypt } from "jose";
-import { JWTError } from "../util/errors.js";
 import { parseDuration } from "../lib/duration.js";
-import { nowSeconds, requireClock, type Clock } from "../util/clock.js";
-import { encodeUTF8 } from "../lib/utf8.js";
+import {
+	getContentEncryptionProperties,
+	getKeyManagementProperties,
+} from "../lib/jwe_algorithms.js";
 import { assertPayloadIsVerifiable, assertTokenIsVerifiable } from "../lib/limits.js";
-import { getContentEncryptionProperties, getKeyManagementProperties } from "../lib/jwe_algorithms.js";
-import { isLacewingEncryptionKey, type DurationSeconds, type LacewingEncryptionKey } from "../types.js";
+import { encodeUTF8 } from "../lib/utf8.js";
+import {
+	type DurationSeconds,
+	isLacewingEncryptionKey,
+	type LacewingEncryptionKey,
+} from "../types.js";
+import { type Clock, nowSeconds, requireClock } from "../util/clock.js";
+import { JWTError } from "../util/errors.js";
 
 const DEFAULT_MAX_LIFETIME_SECONDS = 3600;
 const LONG_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
@@ -52,14 +59,16 @@ export class EncryptJWT {
 
 	constructor(typ: string, options: EncryptJwtOptions = {}) {
 		if (typeof typ !== "string" || typ.length === 0) {
-			throw new TypeError("EncryptJWT requires an explicit token typ, e.g. new EncryptJWT(\"at+jwt\")");
+			throw new TypeError(
+				'EncryptJWT requires an explicit token typ, e.g. new EncryptJWT("at+jwt")',
+			);
 		}
 		this.#typ = typ;
 		this.#now = requireClock(options.now, "EncryptJWT");
 		this.#maxLifetime = parseDuration(options.maxLifetime ?? DEFAULT_MAX_LIFETIME_SECONDS);
 		if (this.#maxLifetime > LONG_LIFETIME_SECONDS && options.unsafeAllowLongLifetime !== true) {
 			throw new TypeError(
-				"EncryptJWT maxLifetime is capped at 30 days - set unsafeAllowLongLifetime to go beyond"
+				"EncryptJWT maxLifetime is capped at 30 days - set unsafeAllowLongLifetime to go beyond",
 			);
 		}
 		this.#enc = options.contentEncryption ?? DEFAULT_CONTENT_ENCRYPTION;
@@ -68,7 +77,8 @@ export class EncryptJWT {
 	}
 
 	issuer(iss: string): this {
-		if (typeof iss !== "string" || iss.length === 0) throw new TypeError("issuer must be a non-empty string");
+		if (typeof iss !== "string" || iss.length === 0)
+			throw new TypeError("issuer must be a non-empty string");
 		this.#iss = iss;
 		return this;
 	}
@@ -83,14 +93,16 @@ export class EncryptJWT {
 	}
 
 	subject(sub: string): this {
-		if (typeof sub !== "string" || sub.length === 0) throw new TypeError("subject must be a non-empty string");
+		if (typeof sub !== "string" || sub.length === 0)
+			throw new TypeError("subject must be a non-empty string");
 		this.#sub = sub;
 		return this;
 	}
 
 	/** Override the auto-assigned `jti`. Uniqueness is then your problem. */
 	jwtId(jti: string): this {
-		if (typeof jti !== "string" || jti.length === 0) throw new TypeError("jwtId must be a non-empty string");
+		if (typeof jti !== "string" || jti.length === 0)
+			throw new TypeError("jwtId must be a non-empty string");
 		this.#jti = jti;
 		return this;
 	}
@@ -108,9 +120,12 @@ export class EncryptJWT {
 	}
 
 	claim(name: string, value: unknown): this {
-		if (typeof name !== "string" || name.length === 0) throw new TypeError("claim name must be a non-empty string");
+		if (typeof name !== "string" || name.length === 0)
+			throw new TypeError("claim name must be a non-empty string");
 		if (RESERVED_CLAIMS.has(name)) {
-			throw new TypeError(`"${name}" is a registered claim - use the dedicated builder method`);
+			throw new TypeError(
+				`"${name}" is a registered claim - use the dedicated builder method`,
+			);
 		}
 		this.#claims.set(name, value);
 		return this;
@@ -133,12 +148,14 @@ export class EncryptJWT {
 
 	async encrypt(key: LacewingEncryptionKey): Promise<string> {
 		if (!isLacewingEncryptionKey(key)) {
-			throw new TypeError("encrypt() only accepts keys imported through importEncryptionKey()/generate*");
+			throw new TypeError(
+				"encrypt() only accepts keys imported through importEncryptionKey()/generate*",
+			);
 		}
 		if (key.keyType === "private") {
 			throw new JWTError(
 				"KEY_TYPE_MISMATCH",
-				"Encrypt to the recipient's public (or shared secret) key, not a private key"
+				"Encrypt to the recipient's public (or shared secret) key, not a private key",
 			);
 		}
 		const info = getKeyManagementProperties(key.algorithm);
@@ -148,7 +165,7 @@ export class EncryptJWT {
 			if ((key.key as Uint8Array).length !== need) {
 				throw new JWTError(
 					"KEY_TYPE_MISMATCH",
-					`This dir key is not sized for ${this.#enc} (needs ${need} bytes)`
+					`This dir key is not sized for ${this.#enc} (needs ${need} bytes)`,
 				);
 			}
 		}
@@ -156,27 +173,27 @@ export class EncryptJWT {
 			throw new JWTError(
 				"MISSING_CLAIM",
 				"Tokens must name their issuer - call .issuer() (or .unsafeAllowMissingIssuer())",
-				{ claim: "iss" }
+				{ claim: "iss" },
 			);
 		}
 		if (this.#aud === undefined && !this.#waiveAudience) {
 			throw new JWTError(
 				"MISSING_CLAIM",
 				"Tokens must name their audience - call .audience() (or .unsafeAllowMissingAudience())",
-				{ claim: "aud" }
+				{ claim: "aud" },
 			);
 		}
 		if (this.#expiresIn === undefined && !this.#waiveExpiration) {
 			throw new JWTError(
 				"MISSING_CLAIM",
 				"Tokens must expire - call .expiresIn() (or .unsafeAllowMissingExpiration())",
-				{ claim: "exp" }
+				{ claim: "exp" },
 			);
 		}
 		if (this.#expiresIn !== undefined && this.#expiresIn > this.#maxLifetime) {
 			throw new JWTError(
 				"MAX_LIFETIME_EXCEEDED",
-				`Requested lifetime exceeds the ${this.#maxLifetime}s cap - long-lived tokens need an explicit maxLifetime option`
+				`Requested lifetime exceeds the ${this.#maxLifetime}s cap - long-lived tokens need an explicit maxLifetime option`,
 			);
 		}
 

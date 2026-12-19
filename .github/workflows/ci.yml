@@ -20,61 +20,96 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Lint, Test & Build (${{ matrix.os }}, node ${{ matrix.node-version }})
+  # Bun is the primary runtime and package manager: every job installs from
+  # bun.lock. Node 26 LTS is a supported runtime and is tested in its own job.
+  bun:
+    name: Lint, Test & Build (${{ matrix.os }}, bun)
     runs-on: ${{ matrix.os }}
 
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node-version: [24.x]
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
+          bun-version-file: package.json
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Lint
-        run: npm run lint
+        run: bun run lint
 
       - name: Typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Run tests
-        run: npm test
+        run: bun run test:bun
 
       - name: Compliance gate
-        run: npm run compliance
+        run: bun run compliance
 
       - name: Build project
-        run: npm run build
+        run: bun run build
 
       - name: Test the built artifact
-        run: npm run test:dist
+        run: bun run test:dist
 
       - name: Generate API docs
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
-        run: npm run docs
+        if: matrix.os == 'ubuntu-latest'
+        run: bun run docs
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+        if: matrix.os == 'ubuntu-latest'
         with:
           name: dist
           path: dist/
 
       - name: Upload compliance report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' && always()
+        if: matrix.os == 'ubuntu-latest' && always()
         with:
           name: compliance-report
           path: compliance-report.md
+
+  node:
+    name: Test on Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [26.x]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run tests
+        run: bun run test:node
+
+      - name: Build project
+        run: bun run build
+
+      - name: Test the built artifact
+        run: bun run test:dist

@@ -6,7 +6,7 @@
  * takes `unsafeNoRevocation: true`.
  */
 
-import { refreshTokenProfile, generateSecret } from "../../../index.js";
+import { generateSecret, refreshTokenProfile } from "../../../index.js";
 
 // ERROR: neither revocation nor unsafeNoRevocation is given.
 export const unrevocable = refreshTokenProfile({

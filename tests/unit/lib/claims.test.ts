@@ -1,10 +1,10 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { JWTError } from "../../../src/util/errors.js";
-import { validateClaims } from "../../../src/lib/claims.js";
+import { test } from "node:test";
 import { defineProfile } from "../../../src/jwt/profile.js";
 import { generateSecret } from "../../../src/key/generate.js";
-import { nowSeconds, standardClaims, refusal } from "../../helpers.js";
+import { validateClaims } from "../../../src/lib/claims.js";
+import { JWTError } from "../../../src/util/errors.js";
+import { nowSeconds, refusal, standardClaims } from "../../helpers.js";
 
 const key = generateSecret("HS256");
 
@@ -27,7 +27,7 @@ test("a well-formed payload passes", async () => {
 test("[8725-3.8.1] wrong issuer is rejected", async () => {
 	await assert.rejects(
 		validateClaims(standardClaims({ iss: "https://evil.example.com" }), makeProfile()),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 });
 
@@ -40,7 +40,7 @@ test("[8725-3.8.1] missing issuer is rejected", async () => {
 test("[8725-3.9.1] wrong or missing audience is rejected", async () => {
 	await assert.rejects(
 		validateClaims(standardClaims({ aud: "https://other.example.com" }), makeProfile()),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 	const claims = standardClaims();
 	delete claims.aud;
@@ -51,17 +51,17 @@ test("[8725-3.9.1] audience arrays match when they include the expected value", 
 	await assert.doesNotReject(
 		validateClaims(
 			standardClaims({ aud: ["https://cdn.example.com", "https://api.example.com"] }),
-			makeProfile()
-		)
+			makeProfile(),
+		),
 	);
 	await assert.rejects(
 		validateClaims(standardClaims({ aud: ["https://cdn.example.com"] }), makeProfile()),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 	// Non-string entries never match.
 	await assert.rejects(
 		validateClaims(standardClaims({ aud: [42] }), makeProfile()),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 });
 
@@ -69,11 +69,11 @@ test("expired tokens are rejected; skew is bounded", async () => {
 	const now = nowSeconds();
 	await assert.rejects(
 		validateClaims(standardClaims({ iat: now - 60, exp: now - 30 }), makeProfile()),
-		refusal("JWT_EXPIRED")
+		refusal("JWT_EXPIRED"),
 	);
 	// Inside the 5s default skew: still accepted.
 	await assert.doesNotReject(
-		validateClaims(standardClaims({ iat: now - 60, exp: now - 3 }), makeProfile())
+		validateClaims(standardClaims({ iat: now - 60, exp: now - 3 }), makeProfile()),
 	);
 });
 
@@ -83,14 +83,14 @@ test("missing or non-numeric exp is rejected", async () => {
 	await assert.rejects(validateClaims(claims, makeProfile()), refusal("MISSING_CLAIM"));
 	await assert.rejects(
 		validateClaims(standardClaims({ exp: "soon" }), makeProfile()),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 });
 
 test("iat in the future is rejected", async () => {
 	await assert.rejects(
 		validateClaims(standardClaims({ iat: nowSeconds() + 3600 }), makeProfile()),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 });
 
@@ -100,19 +100,19 @@ test("[LW-life.2] maxTokenAge is enforced independently of exp", async () => {
 	await assert.rejects(
 		validateClaims(
 			standardClaims({ iat: now - 7200, exp: now + 315_360_000 }),
-			makeProfile({ maxTokenAge: "15m" })
+			makeProfile({ maxTokenAge: "15m" }),
 		),
-		refusal("JWT_EXPIRED")
+		refusal("JWT_EXPIRED"),
 	);
 });
 
 test("future nbf is rejected", async () => {
 	await assert.rejects(
 		validateClaims(standardClaims({ nbf: nowSeconds() + 3600 }), makeProfile()),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 	await assert.doesNotReject(
-		validateClaims(standardClaims({ nbf: nowSeconds() - 10 }), makeProfile())
+		validateClaims(standardClaims({ nbf: nowSeconds() - 10 }), makeProfile()),
 	);
 });
 
@@ -121,7 +121,7 @@ test("[8725-3.8.2] pinned subject must match", async () => {
 	await assert.doesNotReject(validateClaims(standardClaims(), profile));
 	await assert.rejects(
 		validateClaims(standardClaims({ sub: "user-43" }), profile),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 	const claims = standardClaims();
 	delete claims.sub;
@@ -140,7 +140,9 @@ test("custom claim validators run and their failures are typed", async () => {
 	await assert.rejects(
 		validateClaims(standardClaims({ scope: "admin" }), profile),
 		(error: unknown) =>
-			error instanceof JWTError && error.code === "JWT_CLAIM_VALIDATION_FAILED" && error.claim === "scope"
+			error instanceof JWTError &&
+			error.code === "JWT_CLAIM_VALIDATION_FAILED" &&
+			error.claim === "scope",
 	);
 });
 
@@ -158,7 +160,7 @@ test("claim validation errors never echo untrusted values", async () => {
 test("oversized string claims are rejected", async () => {
 	await assert.rejects(
 		validateClaims(standardClaims({ jti: "x".repeat(5000) }), makeProfile()),
-		refusal("JWT_CLAIM_VALIDATION_FAILED")
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
 	);
 });
 
@@ -210,7 +212,10 @@ test("[LW-life.2] maxTokenLifetime refuses an implausible declared span outright
 	// Within the declared cap: fine.
 	await assert.doesNotReject(validateClaims(payload(1800), profile));
 	// A decade-long span is a misissuance signal, refused on sight.
-	await assert.rejects(validateClaims(payload(10 * 365 * 86400), profile), refusal("JWT_CLAIM_VALIDATION_FAILED"));
+	await assert.rejects(
+		validateClaims(payload(10 * 365 * 86400), profile),
+		refusal("JWT_CLAIM_VALIDATION_FAILED"),
+	);
 	// Opt-in: without it, the same token is only bounded by maxTokenAge.
 	await assert.doesNotReject(validateClaims(payload(10 * 365 * 86400), defineProfile(base)));
 	assert.throws(() => defineProfile({ ...base, maxTokenLifetime: 0 }), TypeError);

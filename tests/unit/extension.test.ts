@@ -4,16 +4,22 @@
  * line.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { JWTError } from "../../src/util/errors.js";
-import { refusal } from "../helpers.js";
+import { test } from "node:test";
 import * as extension from "../../src/extension.js";
-import { LEGACY_RS256 } from "../../src/legacy/rsa.js";
 import { defineProfile } from "../../src/jwt/profile.js";
 import { generateSecret } from "../../src/key/generate.js";
+import { LEGACY_RS256 } from "../../src/legacy/rsa.js";
+import { JWTError } from "../../src/util/errors.js";
+import { refusal } from "../helpers.js";
 
-const { getAlgorithmProperties, isVerificationProfile, parseDuration, parseJsonObject, readHeaderValue } = extension;
+const {
+	getAlgorithmProperties,
+	isVerificationProfile,
+	parseDuration,
+	parseJsonObject,
+	readHeaderValue,
+} = extension;
 
 test("[LW-ext.1] the extension exports exactly the five read-only helpers", () => {
 	assert.deepEqual(Object.keys(extension).sort(), [
@@ -27,8 +33,12 @@ test("[LW-ext.1] the extension exports exactly the five read-only helpers", () =
 
 test("[LW-ext.1] isVerificationProfile is true only for a profile defineProfile built", () => {
 	const profile = defineProfile({
-		typ: "at+jwt", issuer: "https://a.example.com", audience: "https://b.example.com",
-		algorithms: ["HS256"], keys: generateSecret("HS256"), maxTokenAge: "5m",
+		typ: "at+jwt",
+		issuer: "https://a.example.com",
+		audience: "https://b.example.com",
+		algorithms: ["HS256"],
+		keys: generateSecret("HS256"),
+		maxTokenAge: "5m",
 	});
 	assert.equal(isVerificationProfile(profile), true);
 	for (const value of [{ ...profile }, Object.create(profile), null, undefined, "profile", {}]) {
@@ -37,7 +47,14 @@ test("[LW-ext.1] isVerificationProfile is true only for a profile defineProfile 
 });
 
 test("[LW-ext.1] nothing that widens the algorithm set or header policy is reachable", () => {
-	for (const name of ["registerLegacyAlgorithm", "enableLegacyRS256", "validateHeader", "toValidAlg", "resolveAlgorithm", "SetAlg"]) {
+	for (const name of [
+		"registerLegacyAlgorithm",
+		"enableLegacyRS256",
+		"validateHeader",
+		"toValidAlg",
+		"resolveAlgorithm",
+		"SetAlg",
+	]) {
 		assert.equal(name in extension, false, name);
 	}
 });
@@ -52,8 +69,14 @@ test("[LW-ext.1] getAlgorithmProperties answers RS256 only for a caller that pas
 
 test("[LW-ext.1] getAlgorithmProperties refuses a forged legacy descriptor", () => {
 	const forged = Object.freeze({ name: "RS256", kty: "RSA", minKeyBits: 1024 } as const);
-	assert.throws(() => getAlgorithmProperties("RS256", [forged]), refusal("ALGORITHM_NOT_ALLOWED"));
-	assert.throws(() => getAlgorithmProperties("ES256", [forged]), refusal("ALGORITHM_NOT_ALLOWED"));
+	assert.throws(
+		() => getAlgorithmProperties("RS256", [forged]),
+		refusal("ALGORITHM_NOT_ALLOWED"),
+	);
+	assert.throws(
+		() => getAlgorithmProperties("ES256", [forged]),
+		refusal("ALGORITHM_NOT_ALLOWED"),
+	);
 });
 
 test("[LW-ext.1] a lookup is frozen and cannot weaken later imports", () => {
@@ -111,7 +134,7 @@ test("parseDuration refuses a value of the wrong type with a TypeError that name
 			() => parseDuration(input as unknown as string),
 			(error: unknown) =>
 				error instanceof TypeError && error.message.includes("number of seconds"),
-			String(input)
+			String(input),
 		);
 	}
 });
@@ -142,37 +165,42 @@ test("readHeaderValue throws a TypeError naming the calling helper for a Node-st
 	const nodeStyle = { headers: { dpop: "proof" } };
 	assert.throws(
 		() => readHeaderValue(nodeStyle as unknown as Headers, "dpop", "verifyThing"),
-		(error: unknown) => error instanceof TypeError && error.message.startsWith("verifyThing()")
+		(error: unknown) => error instanceof TypeError && error.message.startsWith("verifyThing()"),
 	);
 });
 
 test("parseJsonObject returns a plain object parsed from JSON text", () => {
-	assert.deepEqual(parseJsonObject("{\"htm\":\"GET\",\"cnf\":{\"jkt\":\"x\"},\"list\":[1,{\"a\":2}]}", "payload"), {
-		htm: "GET",
-		cnf: { jkt: "x" },
-		list: [1, { a: 2 }],
-	});
+	assert.deepEqual(
+		parseJsonObject('{"htm":"GET","cnf":{"jkt":"x"},"list":[1,{"a":2}]}', "payload"),
+		{
+			htm: "GET",
+			cnf: { jkt: "x" },
+			list: [1, { a: 2 }],
+		},
+	);
 });
 
 test("parseJsonObject refuses a member name that appears twice, at any depth and in any spelling", () => {
 	const cases = [
-		"{\"alg\":\"ES256\",\"alg\":\"none\"}",
-		"{\"jwk\":{\"kty\":\"EC\",\"kty\":\"RSA\"}}",
-		"{\"a\":[{\"b\":1,\"b\":2}]}",
-		"{\"htu\":\"x\",\"\\u0068tu\":\"y\"}",
+		'{"alg":"ES256","alg":"none"}',
+		'{"jwk":{"kty":"EC","kty":"RSA"}}',
+		'{"a":[{"b":1,"b":2}]}',
+		'{"htu":"x","\\u0068tu":"y"}',
 	];
 	for (const text of cases) {
 		assert.throws(
 			() => parseJsonObject(text, "header"),
 			(error: unknown) =>
-				error instanceof JWTError && error.code === "JWT_INVALID" && /duplicate JSON key/.test(error.message),
-			text
+				error instanceof JWTError &&
+				error.code === "JWT_INVALID" &&
+				/duplicate JSON key/.test(error.message),
+			text,
 		);
 	}
 });
 
 test("parseJsonObject allows the same name in sibling objects and as a value", () => {
-	assert.deepEqual(parseJsonObject("{\"a\":{\"k\":1},\"b\":{\"k\":2},\"c\":\"k\"}", "payload"), {
+	assert.deepEqual(parseJsonObject('{"a":{"k":1},"b":{"k":2},"c":"k"}', "payload"), {
 		a: { k: 1 },
 		b: { k: 2 },
 		c: "k",
@@ -180,10 +208,10 @@ test("parseJsonObject allows the same name in sibling objects and as a value", (
 });
 
 test("parseJsonObject refuses JSON that is not an object, and text that is not JSON", () => {
-	for (const text of ["[]", "[{}]", "null", "1", "\"str\"", "true"]) {
+	for (const text of ["[]", "[{}]", "null", "1", '"str"', "true"]) {
 		assert.throws(() => parseJsonObject(text, "header"), refusal("JWT_INVALID"), text);
 	}
-	for (const text of ["", "{", "{'a':1}", "{\"a\":1,}", "\uFEFF{}"]) {
+	for (const text of ["", "{", "{'a':1}", '{"a":1,}', "\uFEFF{}"]) {
 		assert.throws(() => parseJsonObject(text, "header"), refusal("JWT_INVALID"), text);
 	}
 });

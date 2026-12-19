@@ -10,9 +10,9 @@
  * the ratio is logged for a human, never used to fail the build.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SignJWT, jwtVerify, defineProfile, generateSecret } from "../../index.js";
+import { test } from "node:test";
+import { defineProfile, generateSecret, jwtVerify, SignJWT } from "../../index.js";
 import { b64u } from "../helpers.js";
 
 const skip = process.env.LACEWING_SKIP_SECURITY === "1";
@@ -34,16 +34,22 @@ async function timeRejections(token: string, iterations: number): Promise<number
 	for (let i = 0; i < iterations; i++) {
 		await jwtVerify(token, profile).then(
 			() => assert.fail("forged token must not verify"),
-			() => undefined
+			() => undefined,
 		);
 	}
 	return Number(process.hrtime.bigint() - start) / 1e6; // ms
 }
 
-test("@security HMAC rejection timing is not obviously input-dependent (smoke, non-gating)", { skip }, async () => {
-	const valid = await new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).expiresIn("5m").sign(hmac);
+test("@security HMAC rejection timing is not obviously input-dependent (smoke, non-gating)", {
+	skip,
+}, async () => {
+	const valid = await new SignJWT("at+jwt")
+		.issuer(ISSUER)
+		.audience(AUDIENCE)
+		.expiresIn("5m")
+		.sign(hmac);
 	const [h, p] = valid.split(".") as [string, string, string];
-	const realSig = Buffer.from((valid.split(".")[2]) as string, "base64url");
+	const realSig = Buffer.from(valid.split(".")[2] as string, "base64url");
 
 	const flipFirst = Uint8Array.from(realSig);
 	flipFirst[0] = (flipFirst[0] as number) ^ 0xff;
@@ -60,7 +66,7 @@ test("@security HMAC rejection timing is not obviously input-dependent (smoke, n
 	// Informational only.
 	const ratio = tFirst === 0 ? 1 : tLast / tFirst;
 	process.stdout.write(
-		`  hmac-timing: first-byte ${tFirst.toFixed(2)}ms, last-byte ${tLast.toFixed(2)}ms over ${iterations} iters (ratio ${ratio.toFixed(2)})\n`
+		`  hmac-timing: first-byte ${tFirst.toFixed(2)}ms, last-byte ${tLast.toFixed(2)}ms over ${iterations} iters (ratio ${ratio.toFixed(2)})\n`,
 	);
 
 	// Gating assertions: both must reject and both measurements must be real.

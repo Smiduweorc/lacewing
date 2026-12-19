@@ -1,14 +1,14 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../../helpers.js";
+import { test } from "node:test";
+import { createLocalJWKSet } from "../../../src/jwks/local.js";
+import { unsafeCustomKeySource } from "../../../src/jwks/trusted.js";
 import { defineProfile } from "../../../src/jwt/profile.js";
-import { generateKeyPair, generateSecret } from "../../../src/key/generate.js";
 import { SignJWT } from "../../../src/jwt/sign.js";
 import { jwtVerify } from "../../../src/jwt/verify.js";
+import { generateKeyPair, generateSecret } from "../../../src/key/generate.js";
 import { LEGACY_RS256 } from "../../../src/legacy/rsa.js";
-import { unsafeCustomKeySource } from "../../../src/jwks/trusted.js";
-import { createLocalJWKSet } from "../../../src/jwks/local.js";
 import type { ExpectedJwtProfile } from "../../../src/types.js";
+import { refusal } from "../../helpers.js";
 
 const { publicKey, privateKey } = await generateKeyPair("EdDSA");
 const REMOTE = { cacheTtlSeconds: 300, cooldownSeconds: 30, timeoutMs: 5000 };
@@ -28,34 +28,43 @@ test("[8725-3.1.1] typ, issuer, audience, algorithms, keys and maxTokenAge are s
 	for (const field of ["typ", "issuer", "audience", "algorithms", "keys", "maxTokenAge"]) {
 		const options = base() as unknown as Record<string, unknown>;
 		delete options[field];
-		assert.throws(
-			() => defineProfile(options as never),
-			`expected ${field} to be required`
-		);
+		assert.throws(() => defineProfile(options as never), `expected ${field} to be required`);
 	}
 	assert.throws(() => defineProfile({ ...base(), issuer: "" }), TypeError);
 	assert.throws(() => defineProfile({ ...base(), algorithms: [] }), TypeError);
 });
 
 test("[8725-3.2.1] the allowlist only accepts default-set names and Lacewing descriptors", () => {
-	assert.throws(() => defineProfile({ ...base(), algorithms: ["none"] }), refusal("ALGORITHM_NOT_ALLOWED"));
-	assert.throws(() => defineProfile({ ...base(), algorithms: ["RS256"] }), refusal("ALGORITHM_NOT_ALLOWED"));
+	assert.throws(
+		() => defineProfile({ ...base(), algorithms: ["none"] }),
+		refusal("ALGORITHM_NOT_ALLOWED"),
+	);
+	assert.throws(
+		() => defineProfile({ ...base(), algorithms: ["RS256"] }),
+		refusal("ALGORITHM_NOT_ALLOWED"),
+	);
 	assert.throws(
 		() => defineProfile({ ...base(), algorithms: ["EdDSA", "nOnE"] }),
-		refusal("ALGORITHM_NOT_ALLOWED")
+		refusal("ALGORITHM_NOT_ALLOWED"),
 	);
 });
 
 test("[8725-3.2.3] the allowlist mixes default names with legacy descriptors, resolved to descriptors", () => {
 	const profile = defineProfile({ ...base(), algorithms: ["EdDSA", LEGACY_RS256] });
-	assert.deepEqual(profile.alg.map((info) => info.name), ["EdDSA", "RS256"]);
+	assert.deepEqual(
+		profile.alg.map((info) => info.name),
+		["EdDSA", "RS256"],
+	);
 	assert.equal(profile.alg[1], LEGACY_RS256);
 	assert.equal(Object.isFrozen(profile.alg), true);
 });
 
 test("[8725-3.2.3] a hand-built descriptor in the allowlist is refused", () => {
 	const forged = Object.freeze({ name: "RS256", kty: "RSA", minKeyBits: 1024 } as const);
-	assert.throws(() => defineProfile({ ...base(), algorithms: ["EdDSA", forged] }), refusal("ALGORITHM_NOT_ALLOWED"));
+	assert.throws(
+		() => defineProfile({ ...base(), algorithms: ["EdDSA", forged] }),
+		refusal("ALGORITHM_NOT_ALLOWED"),
+	);
 });
 
 test("[8725-3.2.3] a hand-built or spread profile cannot verify anything, forged descriptor or not", async () => {
@@ -79,12 +88,13 @@ test("clock skew has a sane default and a hard cap", () => {
 	assert.equal(defineProfile({ ...base(), maxClockSkew: "30s" }).maxClockSkew, 30);
 	assert.throws(() => defineProfile({ ...base(), maxClockSkew: "31s" }), TypeError);
 	assert.equal(
-		defineProfile({ ...base(), maxClockSkew: "120s", unsafeAllowLargeClockSkew: true }).maxClockSkew,
-		120
+		defineProfile({ ...base(), maxClockSkew: "120s", unsafeAllowLargeClockSkew: true })
+			.maxClockSkew,
+		120,
 	);
 	assert.throws(
 		() => defineProfile({ ...base(), maxClockSkew: "10m", unsafeAllowLargeClockSkew: true }),
-		TypeError
+		TypeError,
 	);
 });
 
@@ -92,8 +102,9 @@ test("maxTokenAge above 30 days needs unsafeAllowLongTokenAge", () => {
 	assert.equal(defineProfile({ ...base(), maxTokenAge: "30d" }).maxTokenAge, 30 * 86400);
 	assert.throws(() => defineProfile({ ...base(), maxTokenAge: "3650d" }), TypeError);
 	assert.equal(
-		defineProfile({ ...base(), maxTokenAge: "3650d", unsafeAllowLongTokenAge: true }).maxTokenAge,
-		3650 * 86400
+		defineProfile({ ...base(), maxTokenAge: "3650d", unsafeAllowLongTokenAge: true })
+			.maxTokenAge,
+		3650 * 86400,
 	);
 });
 
@@ -111,28 +122,34 @@ test("verification profiles refuse private keys", () => {
 test("a profile key must be inside the profile's own allowlist", () => {
 	assert.throws(
 		() => defineProfile({ ...base(), algorithms: ["ES256"], keys: publicKey }),
-		TypeError
+		TypeError,
 	);
 	const secret = generateSecret("HS256");
-	assert.doesNotThrow(() =>
-		defineProfile({ ...base(), algorithms: ["HS256"], keys: secret })
-	);
+	assert.doesNotThrow(() => defineProfile({ ...base(), algorithms: ["HS256"], keys: secret }));
 });
 
 test("remote JWKS configs must be https", () => {
 	assert.throws(
-		() => defineProfile({ ...base(), keys: { ...REMOTE, jwksUri: "http://auth.example.com/jwks" } }),
-		TypeError
+		() =>
+			defineProfile({
+				...base(),
+				keys: { ...REMOTE, jwksUri: "http://auth.example.com/jwks" },
+			}),
+		TypeError,
 	);
 	assert.doesNotThrow(() =>
-		defineProfile({ ...base(), keys: { ...REMOTE, jwksUri: "https://auth.example.com/jwks" } })
+		defineProfile({ ...base(), keys: { ...REMOTE, jwksUri: "https://auth.example.com/jwks" } }),
 	);
 });
 
 test("a remote JWKS config must name its cache, cooldown and timeout numbers", () => {
 	assert.throws(
-		() => defineProfile({ ...base(), keys: { jwksUri: "https://auth.example.com/jwks" } as never }),
-		(error: unknown) => error instanceof TypeError && error.message.includes("cacheTtlSeconds")
+		() =>
+			defineProfile({
+				...base(),
+				keys: { jwksUri: "https://auth.example.com/jwks" } as never,
+			}),
+		(error: unknown) => error instanceof TypeError && error.message.includes("cacheTtlSeconds"),
 	);
 });
 

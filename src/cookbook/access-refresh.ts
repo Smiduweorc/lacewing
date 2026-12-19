@@ -96,11 +96,13 @@ export function refreshTokenProfile(options: RefreshTokenProfileOptions): Expect
 	const { unsafeNoRevocation, ...rest } = options;
 	if (rest.revocation === undefined && unsafeNoRevocation !== true) {
 		throw new TypeError(
-			"refreshTokenProfile requires a revocation store - pass one, or set unsafeNoRevocation"
+			"refreshTokenProfile requires a revocation store - pass one, or set unsafeNoRevocation",
 		);
 	}
 	if (rest.revocation !== undefined && unsafeNoRevocation === true) {
-		throw new TypeError("refreshTokenProfile takes a revocation store or unsafeNoRevocation, not both");
+		throw new TypeError(
+			"refreshTokenProfile takes a revocation store or unsafeNoRevocation, not both",
+		);
 	}
 	return defineProfile({
 		...rest,

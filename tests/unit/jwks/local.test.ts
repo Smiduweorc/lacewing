@@ -1,14 +1,14 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { createLocalJWKSet } from "../../../src/jwks/local.js";
 import { defineProfile } from "../../../src/jwt/profile.js";
-import { jwtVerify } from "../../../src/jwt/verify.js";
 import { SignJWT } from "../../../src/jwt/sign.js";
-import { generateKeyPair } from "../../../src/key/generate.js";
+import { jwtVerify } from "../../../src/jwt/verify.js";
 import { exportKeyJWK } from "../../../src/key/export.js";
+import { generateKeyPair } from "../../../src/key/generate.js";
 import { resolveAlgorithm } from "../../../src/lib/algorithms.js";
+import { type JwtHeader, SetAlg, type StaticJWK } from "../../../src/types.js";
 import { b64u, refusal } from "../../helpers.js";
-import { SetAlg, type JwtHeader, type StaticJWK } from "../../../src/types.js";
 
 const alice = await generateKeyPair("EdDSA", { extractable: true });
 const bob = await generateKeyPair("EdDSA", { extractable: true });
@@ -31,7 +31,7 @@ test("fails closed on unknown kid", async () => {
 	const source = createLocalJWKSet({ keys: [aliceJwk, bobJwk] });
 	await assert.rejects(
 		source.getVerificationKey(header("carol"), [resolveAlgorithm("EdDSA")]),
-		refusal("JWKS_NO_MATCHING_KEY")
+		refusal("JWKS_NO_MATCHING_KEY"),
 	);
 });
 
@@ -39,11 +39,13 @@ test("ambiguity without a kid fails closed rather than guessing", async () => {
 	const source = createLocalJWKSet({ keys: [aliceJwk, bobJwk] });
 	await assert.rejects(
 		source.getVerificationKey(header(undefined), [resolveAlgorithm("EdDSA")]),
-		refusal("JWKS_NO_MATCHING_KEY")
+		refusal("JWKS_NO_MATCHING_KEY"),
 	);
 	// A single unambiguous key works without a kid.
 	const single = createLocalJWKSet({ keys: [aliceJwk] });
-	await assert.doesNotReject(single.getVerificationKey(header(undefined), [resolveAlgorithm("EdDSA")]));
+	await assert.doesNotReject(
+		single.getVerificationKey(header(undefined), [resolveAlgorithm("EdDSA")]),
+	);
 });
 
 test("[8725-3.2.1] entries for another algorithm, an unknown one, or encryption are never candidates", async () => {
@@ -56,25 +58,31 @@ test("[8725-3.2.1] entries for another algorithm, an unknown one, or encryption 
 	});
 	await assert.rejects(
 		source.getVerificationKey(header("carol"), [resolveAlgorithm("EdDSA")]),
-		refusal("JWKS_NO_MATCHING_KEY")
+		refusal("JWKS_NO_MATCHING_KEY"),
 	);
 	await assert.rejects(
 		source.getVerificationKey(header("alice"), [resolveAlgorithm("EdDSA")]),
-		refusal("JWKS_NO_MATCHING_KEY")
+		refusal("JWKS_NO_MATCHING_KEY"),
 	);
 	await assert.rejects(
 		source.getVerificationKey(header("bob"), [resolveAlgorithm("EdDSA")]),
-		refusal("JWKS_NO_MATCHING_KEY")
+		refusal("JWKS_NO_MATCHING_KEY"),
 	);
 });
 
 test("[8725-3.5.2] weak oct keys inside a JWKS are rejected at resolution", async () => {
 	const source = createLocalJWKSet({
-		keys: [{ kty: "oct", k: b64u(new TextEncoder().encode("password-password-password-password")), kid: "weak" }],
+		keys: [
+			{
+				kty: "oct",
+				k: b64u(new TextEncoder().encode("password-password-password-password")),
+				kid: "weak",
+			},
+		],
 	});
 	await assert.rejects(
 		source.getVerificationKey(header("weak", "HS256"), [resolveAlgorithm("HS256")]),
-		refusal("ENTROPY_CHECK_FAILED")
+		refusal("ENTROPY_CHECK_FAILED"),
 	);
 });
 
@@ -104,8 +112,15 @@ test("end-to-end: JWKS-backed profile verifies tokens and supports rotation by k
 
 test("[8725-3.1.2] an EC key without alg stays usable under a multi-algorithm profile, because its curve pins the algorithm", async () => {
 	const ec = await generateKeyPair("ES256", { extractable: true });
-	const { alg: _alg, ...unbound } = { ...(await exportKeyJWK(ec.publicKey)), kid: "ec" } as StaticJWK;
+	const { alg: _alg, ...unbound } = {
+		...(await exportKeyJWK(ec.publicKey)),
+		kid: "ec",
+	} as StaticJWK;
 	const source = createLocalJWKSet({ keys: [unbound] });
-	const resolved = await source.getVerificationKey(header("ec", "ES256"), [resolveAlgorithm("ES256"), resolveAlgorithm("ES384"), resolveAlgorithm("EdDSA")]);
+	const resolved = await source.getVerificationKey(header("ec", "ES256"), [
+		resolveAlgorithm("ES256"),
+		resolveAlgorithm("ES384"),
+		resolveAlgorithm("EdDSA"),
+	]);
 	assert.equal(resolved.alg, "ES256");
 });

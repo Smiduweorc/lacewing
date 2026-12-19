@@ -8,22 +8,22 @@
  * they hold however the test runner groups files into processes.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
-	jwtVerify,
-	importKey,
+	createLocalJWKSet,
+	defineProfile,
+	exportKeyJWK,
+	exportKeyPEM,
 	generateKeyPair,
 	generateSecret,
-	defineProfile,
-	exportKeyPEM,
-	createLocalJWKSet,
-	exportKeyJWK,
+	importKey,
+	jwtVerify,
 } from "../../index.js";
 import { getAlgorithmProperties } from "../../src/extension.js";
 import { LEGACY_RS256, LEGACY_RSA } from "../../src/legacy/rsa.js";
 import { SetAlg } from "../../src/types.js";
-import { craftUnsignedToken, standardClaims, refusal } from "../helpers.js";
+import { craftUnsignedToken, refusal, standardClaims } from "../helpers.js";
 import { hmacProfile } from "./_shared.js";
 
 test("[8725-3.2.1] every algorithm the public API accepts is a current, appropriate one", async () => {
@@ -42,16 +42,19 @@ test("[8725-3.2.1] every algorithm the public API accepts is a current, appropri
 				keys: generateSecret("HS256"),
 				maxTokenAge: "5m",
 			}),
-		refusal("ALGORITHM_NOT_ALLOWED")
+		refusal("ALGORITHM_NOT_ALLOWED"),
 	);
 });
 
 test("[8725-3.2.2] alg 'none' is rejected on verify, in every casing", async () => {
 	for (const alg of ["none", "None", "NONE", "nOnE"]) {
 		await assert.rejects(
-			jwtVerify(craftUnsignedToken({ alg, typ: "at+jwt" }, standardClaims(), "AA"), hmacProfile()),
+			jwtVerify(
+				craftUnsignedToken({ alg, typ: "at+jwt" }, standardClaims(), "AA"),
+				hmacProfile(),
+			),
 			refusal("ALGORITHM_NOT_ALLOWED"),
-			`alg: ${alg}`
+			`alg: ${alg}`,
 		);
 	}
 });
@@ -64,7 +67,10 @@ test("[8725-3.2.2] 'none' is unrepresentable on the sign path - there is no key 
 	// Nor through a descriptor: a forged one is refused by identity.
 	const forged = Object.freeze({ name: "none", kty: "oct", minKeyBits: 0 } as const);
 	await assert.rejects(importKey("x".repeat(64), forged), refusal("ALGORITHM_NOT_ALLOWED"));
-	assert.equal(LEGACY_RSA.some((info) => info.name.toLowerCase() === "none"), false);
+	assert.equal(
+		LEGACY_RSA.some((info) => info.name.toLowerCase() === "none"),
+		false,
+	);
 });
 
 test("[8725-3.2.3] RSAES-PKCS1-v1_5 / RS* signatures are not in the default set", async () => {
@@ -99,13 +105,15 @@ test("[8725-3.2.3] the defaults refuse RS256 even after another caller in the sa
 				keys: generateSecret("HS256"),
 				maxTokenAge: "5m",
 			}),
-		refusal("ALGORITHM_NOT_ALLOWED")
+		refusal("ALGORITHM_NOT_ALLOWED"),
 	);
 	// And a JWKS holding an RS256 key serves it to no profile that left RS256 out.
 	const jwks = createLocalJWKSet({ keys: [{ ...(await exportKeyJWK(legacyKey)), kid: "k" }] });
 	await assert.rejects(
-		jwks.getVerificationKey({ alg: SetAlg("RS256"), typ: "at+jwt", kid: "k" }, [getAlgorithmProperties("PS256")]),
-		refusal("ALGORITHM_NOT_ALLOWED")
+		jwks.getVerificationKey({ alg: SetAlg("RS256"), typ: "at+jwt", kid: "k" }, [
+			getAlgorithmProperties("PS256"),
+		]),
+		refusal("ALGORITHM_NOT_ALLOWED"),
 	);
 });
 

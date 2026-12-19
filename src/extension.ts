@@ -22,8 +22,8 @@
  * about which of two `alg` or `htu` members counts.
  */
 
-export { getAlgorithmProperties, type AlgorithmInfo } from "./lib/algorithms.js";
-export { parseJsonObject } from "./lib/json.js";
-export { parseDuration } from "./lib/duration.js";
-export { readHeaderValue, type HeaderSource } from "./http/source.js";
+export { type HeaderSource, readHeaderValue } from "./http/source.js";
 export { isProfile as isVerificationProfile } from "./jwt/profile.js";
+export { type AlgorithmInfo, getAlgorithmProperties } from "./lib/algorithms.js";
+export { parseDuration } from "./lib/duration.js";
+export { parseJsonObject } from "./lib/json.js";

@@ -53,9 +53,7 @@ export type JWTErrorCode =
 
 /** The codes that are about one claim, and so always name it. */
 export type JWTClaimErrorCode =
-	| "JWT_CLAIM_VALIDATION_FAILED"
-	| "MISSING_CLAIM"
-	| "PAYLOAD_HYGIENE_VIOLATION";
+	"JWT_CLAIM_VALIDATION_FAILED" | "MISSING_CLAIM" | "PAYLOAD_HYGIENE_VIOLATION";
 
 export class JWTError extends Error {
 	readonly code: JWTErrorCode;
@@ -65,17 +63,21 @@ export class JWTError extends Error {
 	constructor(
 		code: JWTClaimErrorCode,
 		message: string,
-		options: { claim: string; cause?: unknown }
+		options: { claim: string; cause?: unknown },
 	);
 	constructor(
 		code: Exclude<JWTErrorCode, JWTClaimErrorCode>,
 		message: string,
-		options?: { cause?: unknown }
+		options?: { cause?: unknown },
 	);
-	constructor(code: JWTErrorCode, message: string, options?: { claim?: string; cause?: unknown }) {
+	constructor(
+		code: JWTErrorCode,
+		message: string,
+		options?: { claim?: string; cause?: unknown },
+	) {
 		super(
 			`lacewing: ${message}`,
-			options !== undefined && "cause" in options ? { cause: options.cause } : undefined
+			options !== undefined && "cause" in options ? { cause: options.cause } : undefined,
 		);
 		this.name = "JWTError";
 		this.code = code;

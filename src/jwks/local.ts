@@ -8,11 +8,9 @@
  */
 
 import { importJWK } from "jose";
-import { JWTError } from "../util/errors.js";
-import { findAlgorithm, isKnownAlgorithmName, type AlgorithmInfo } from "../lib/algorithms.js";
+import { type AlgorithmInfo, findAlgorithm, isKnownAlgorithmName } from "../lib/algorithms.js";
 import { decodeBase64url } from "../lib/base64url.js";
 import { validateHMACSecret } from "../lib/entropy.js";
-import { vouchForKeySource } from "./trusted.js";
 import type {
 	JwtHeader,
 	KeySource,
@@ -20,6 +18,8 @@ import type {
 	StaticJWK,
 	StaticJWKS,
 } from "../types.js";
+import { JWTError } from "../util/errors.js";
+import { vouchForKeySource } from "./trusted.js";
 
 /**
  * Whether a JWK without an `alg` member could serve more than one of the
@@ -56,12 +56,12 @@ export async function resolveFromJwks(
 	keys: readonly StaticJWK[],
 	header: JwtHeader,
 	allowed: readonly AlgorithmInfo[],
-	options: ResolveFromJwksOptions = {}
+	options: ResolveFromJwksOptions = {},
 ): Promise<ResolvedVerificationKey> {
 	const allowSymmetric = options.allowSymmetric ?? true;
 	const info = findAlgorithm(header.alg, allowed);
 	const matching = keys.filter(
-		(jwk) => isCandidate(jwk, header, info) && (allowSymmetric || jwk.kty !== "oct")
+		(jwk) => isCandidate(jwk, header, info) && (allowSymmetric || jwk.kty !== "oct"),
 	);
 	const candidates = matching.filter((jwk) => !isUnbound(jwk, allowed));
 	if (candidates.length === 0) {
@@ -70,13 +70,13 @@ export async function resolveFromJwks(
 			matching.length === 0
 				? "No key in the JWKS matches this token"
 				: "A matching JWKS key has no alg and the profile allows several " +
-				"algorithms for its key type; set alg on the key"
+						"algorithms for its key type; set alg on the key",
 		);
 	}
 	if (candidates.length > 1) {
 		throw new JWTError(
 			"JWKS_NO_MATCHING_KEY",
-			"Multiple keys in the JWKS match this token - issue tokens with a kid"
+			"Multiple keys in the JWKS match this token - issue tokens with a kid",
 		);
 	}
 	const jwk = candidates[0] as StaticJWK;
@@ -89,13 +89,13 @@ export async function resolveFromJwks(
 			validateHMACSecret(secret, info);
 			return { alg: header.alg, key: secret };
 		}
-		const key = await importJWK(
-			jwk as Parameters<typeof importJWK>[0],
-			header.alg
-		);
+		const key = await importJWK(jwk as Parameters<typeof importJWK>[0], header.alg);
 		return { alg: header.alg, key };
 	} catch (cause) {
-		if (cause instanceof JWTError && (cause.code === "KEY_IMPORT_FAILED" || cause.code === "ENTROPY_CHECK_FAILED")) {
+		if (
+			cause instanceof JWTError &&
+			(cause.code === "KEY_IMPORT_FAILED" || cause.code === "ENTROPY_CHECK_FAILED")
+		) {
 			throw cause;
 		}
 		throw new JWTError("KEY_IMPORT_FAILED", "JWKS key could not be imported", { cause });
@@ -104,11 +104,7 @@ export async function resolveFromJwks(
 
 /** Validate the developer-supplied JWKS document shape (config error -> TypeError). */
 export function validateJwksShape(jwks: unknown): StaticJWK[] {
-	if (
-		typeof jwks !== "object" ||
-		jwks === null ||
-		!Array.isArray((jwks as StaticJWKS).keys)
-	) {
+	if (typeof jwks !== "object" || jwks === null || !Array.isArray((jwks as StaticJWKS).keys)) {
 		throw new TypeError("A JWKS must be an object with a keys array");
 	}
 	const keys = (jwks as StaticJWKS).keys;
@@ -125,7 +121,7 @@ export function validateJwksShape(jwks: unknown): StaticJWK[] {
 			jwk !== null &&
 			typeof jwk.kty === "string" &&
 			(jwk.alg === undefined ||
-				(typeof jwk.alg === "string" && isKnownAlgorithmName(jwk.alg)))
+				(typeof jwk.alg === "string" && isKnownAlgorithmName(jwk.alg))),
 	);
 }
 
@@ -135,7 +131,7 @@ export function createLocalJWKSet(jwks: StaticJWKS): KeySource {
 	return vouchForKeySource({
 		getVerificationKey(
 			header: JwtHeader,
-			allowedAlgorithms: readonly AlgorithmInfo[]
+			allowedAlgorithms: readonly AlgorithmInfo[],
 		): Promise<ResolvedVerificationKey> {
 			return resolveFromJwks(keys, header, allowedAlgorithms);
 		},

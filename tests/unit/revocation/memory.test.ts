@@ -1,5 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { MemoryRevocationStore } from "../../../src/revocation/memory.js";
 import { buildRevocationContext } from "../../../src/revocation/store.js";
 import { nowSeconds } from "../../helpers.js";
@@ -61,7 +61,12 @@ test("buildRevocationContext extracts only the revocation-relevant slice", () =>
 test("revokeSubject revokes every token the subject held, and none issued after", async (t) => {
 	t.mock.timers.enable({ apis: ["Date"], now: 1_767_225_600_000 });
 	const store = new MemoryRevocationStore();
-	const issuedBefore = { jti: "a", sub: "user-42", exp: nowSeconds() + 600, iat: nowSeconds() - 60 };
+	const issuedBefore = {
+		jti: "a",
+		sub: "user-42",
+		exp: nowSeconds() + 600,
+		iat: nowSeconds() - 60,
+	};
 	const sameSecond = { jti: "b", sub: "user-42", exp: nowSeconds() + 600, iat: nowSeconds() };
 	const otherUser = { jti: "c", sub: "user-7", exp: nowSeconds() + 600, iat: nowSeconds() - 60 };
 	store.revokeSubject("user-42", nowSeconds() + 600);
@@ -80,7 +85,11 @@ test("revokeSession revokes by sid and leaves the subject's other sessions alone
 	store.revokeSession("session-1", nowSeconds() + 600);
 	assert.equal(await store.isRevoked({ sub: "u", sid: "session-1", exp: iat + 600, iat }), true);
 	assert.equal(await store.isRevoked({ sub: "u", sid: "session-2", exp: iat + 600, iat }), false);
-	assert.equal(await store.isRevoked({ sub: "u", exp: iat + 600, iat }), false, "no sid, no session match");
+	assert.equal(
+		await store.isRevoked({ sub: "u", exp: iat + 600, iat }),
+		false,
+		"no sid, no session match",
+	);
 });
 
 test("a subject cut-off lives until its until, then evicts", async (t) => {
@@ -89,9 +98,17 @@ test("a subject cut-off lives until its until, then evicts", async (t) => {
 	const iat = nowSeconds() - 60;
 	store.revokeSubject("user-42", nowSeconds() + 600);
 	t.mock.timers.tick(599_000);
-	assert.equal(await store.isRevoked({ sub: "user-42", exp: iat + 7200, iat }), true, "one second before until");
+	assert.equal(
+		await store.isRevoked({ sub: "user-42", exp: iat + 7200, iat }),
+		true,
+		"one second before until",
+	);
 	t.mock.timers.tick(1000);
-	assert.equal(await store.isRevoked({ sub: "user-42", exp: iat + 7200, iat }), false, "at until it is gone");
+	assert.equal(
+		await store.isRevoked({ sub: "user-42", exp: iat + 7200, iat }),
+		false,
+		"at until it is gone",
+	);
 	assert.equal(store.size, 0);
 });
 
@@ -104,7 +121,11 @@ test("revoking a subject twice keeps the later cut-off and the longer until", as
 	store.revokeSubject("user-42", nowSeconds() + 60);
 	assert.equal(await store.isRevoked({ sub: "user-42", exp: between + 600, iat: between }), true);
 	t.mock.timers.tick(120_000);
-	assert.equal(await store.isRevoked({ sub: "user-42", exp: between + 600, iat: between }), true, "the first until still holds");
+	assert.equal(
+		await store.isRevoked({ sub: "user-42", exp: between + 600, iat: between }),
+		true,
+		"the first until still holds",
+	);
 });
 
 test("revokeSubject and revokeSession validate their inputs", () => {

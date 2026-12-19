@@ -11,7 +11,7 @@ Signatures and encryption are done by [jose](https://github.com/panva/jose). Lac
 npm install lacewing
 ```
 
-Node 24 or later (CI runs Node 24 on Linux, macOS and Windows), ESM only. One runtime dependency, `jose`. Nothing runs at import time.
+Node 26 or later (CI runs Node 26 LTS on Linux, macOS and Windows), ESM only. One runtime dependency, `jose`. Nothing runs at import time.
 
 ## Example
 
@@ -160,3 +160,10 @@ also why the email on my commits looks weird.
 
 When Lacewing gets a new major version or a big breaking change, the release
 is often coordinated with a release of Smiduweorc's Antlion.
+
+## TypeScript 7
+
+`tsc` is TypeScript 7 (the native compiler), installed as `typescript7`. The
+`typescript` name points at `@typescript/typescript6` because TypeDoc still
+loads the TypeScript 6 JavaScript API, which TypeScript 7 does not ship. Drop
+the alias once TypeDoc supports TypeScript 7.

@@ -5,11 +5,11 @@
  * and a refresh-token profile can never accept each other's tokens.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+import { jwtVerify, SignJWT, unsafeDecode } from "../../index.js";
 import { refusal } from "../helpers.js";
-import { SignJWT, jwtVerify, unsafeDecode } from "../../index.js";
-import { AUDIENCE, ISSUER, hmac, hmacProfile } from "./_shared.js";
+import { AUDIENCE, hmac, hmacProfile, ISSUER } from "./_shared.js";
 
 test("[8725-3.11.1] sign cannot produce a token without an explicit typ", () => {
 	// `typ` is the constructor's first argument - omitting it is a TypeError,
@@ -41,8 +41,16 @@ test("[8725-3.12.1] access and refresh profiles are mutually exclusive by typ", 
 	const accessProfile = hmacProfile({ typ: "at+jwt" });
 	const refreshProfile = hmacProfile({ typ: "rt+jwt" });
 
-	const access = await new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).expiresIn("5m").sign(hmac);
-	const refresh = await new SignJWT("rt+jwt").issuer(ISSUER).audience(AUDIENCE).expiresIn("5m").sign(hmac);
+	const access = await new SignJWT("at+jwt")
+		.issuer(ISSUER)
+		.audience(AUDIENCE)
+		.expiresIn("5m")
+		.sign(hmac);
+	const refresh = await new SignJWT("rt+jwt")
+		.issuer(ISSUER)
+		.audience(AUDIENCE)
+		.expiresIn("5m")
+		.sign(hmac);
 
 	// Each profile accepts its own kind...
 	assert.equal((await jwtVerify(access, accessProfile)).header.typ, "at+jwt");

@@ -1,10 +1,10 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { unsafeDecode } from "../../../src/util/unsafe-decode.js";
+import { test } from "node:test";
 import { SignJWT } from "../../../src/jwt/sign.js";
 import { generateSecret } from "../../../src/key/generate.js";
-import { craftHmacToken, craftUnsignedToken, nowSeconds, refusal } from "../../helpers.js";
 import type { UntrustedJwt, VerifiedJwt } from "../../../src/types.js";
+import { unsafeDecode } from "../../../src/util/unsafe-decode.js";
+import { craftHmacToken, craftUnsignedToken, nowSeconds, refusal } from "../../helpers.js";
 
 const secret = generateSecret("HS256");
 
@@ -12,7 +12,7 @@ test("[LW-decode.1] decodes without verifying - tampered and expired tokens incl
 	const expired = craftHmacToken(
 		{ alg: "HS256", typ: "at+jwt" },
 		{ iss: "i", aud: "a", exp: nowSeconds() - 9999, iat: nowSeconds() - 10_000, jti: "x" },
-		secret.key as Uint8Array
+		secret.key as Uint8Array,
 	);
 	const decoded = unsafeDecode(expired);
 	assert.equal(decoded.payload.iss, "i");
@@ -25,11 +25,7 @@ test("[LW-decode.1] decodes without verifying - tampered and expired tokens incl
 });
 
 test("[LW-decode.1] the result is branded Untrusted and incompatible with VerifiedJwt", async () => {
-	const token = await new SignJWT("at+jwt")
-		.issuer("i")
-		.audience("a")
-		.expiresIn(60)
-		.sign(secret);
+	const token = await new SignJWT("at+jwt").issuer("i").audience("a").expiresIn(60).sign(secret);
 	const untrusted: UntrustedJwt = unsafeDecode(token);
 	// @ts-expect-error - UntrustedJwt must never flow into VerifiedJwt positions
 	const impossible: VerifiedJwt = untrusted;

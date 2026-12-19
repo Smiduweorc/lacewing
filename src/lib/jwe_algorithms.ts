@@ -9,14 +9,14 @@
  * password-based algorithms (Lacewing does not do human-memorable secrets).
  * As with JWS, the token header never chooses - the decryption profile does.
  *
- * Portability note: the `A192*` entries work on Node >= 24 (the engine floor)
+ * Portability note: the `A192*` entries work on Node >= 26 (the engine floor)
  * but 192-bit AES is not implemented by browser WebCrypto and some edge
  * runtimes. Documented in the README; prefer `A128*`/`A256*` for tokens that
  * must be decrypted outside Node.
  */
 
-import { JWTError } from "../util/errors.js";
 import { SetAlg, type ValidAlg } from "../types.js";
+import { JWTError } from "../util/errors.js";
 
 export interface JweKeyManagementInfo {
 	readonly name: string;
@@ -69,7 +69,7 @@ export function getKeyManagementProperties(alg: string): JweKeyManagementInfo {
 	if (info === undefined) {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Key-management algorithm is not in the Lacewing allowlist"
+			"Key-management algorithm is not in the Lacewing allowlist",
 		);
 	}
 	return info;
@@ -81,7 +81,7 @@ export function getContentEncryptionProperties(enc: string): JweContentEncryptio
 	if (info === undefined) {
 		throw new JWTError(
 			"ALGORITHM_NOT_ALLOWED",
-			"Content-encryption algorithm is not in the Lacewing allowlist"
+			"Content-encryption algorithm is not in the Lacewing allowlist",
 		);
 	}
 	return info;

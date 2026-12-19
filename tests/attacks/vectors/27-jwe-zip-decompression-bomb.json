@@ -6,5 +6,8 @@
 	"relatedRequirements": ["8725-3.6.1"],
 	"expectedCode": "JWT_INVALID",
 	"target": "decrypt",
-	"recipe": { "kind": "jweCrafted", "header": { "alg": "dir", "enc": "A256GCM", "typ": "at+jwt", "zip": "DEF" } }
+	"recipe": {
+		"kind": "jweCrafted",
+		"header": { "alg": "dir", "enc": "A256GCM", "typ": "at+jwt", "zip": "DEF" }
+	}
 }

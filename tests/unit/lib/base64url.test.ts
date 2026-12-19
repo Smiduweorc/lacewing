@@ -1,10 +1,10 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { JWTError } from "../../../src/util/errors.js";
-import { refusal, runs } from "../../helpers.js";
 import { Buffer } from "node:buffer";
+import { test } from "node:test";
 import fc from "fast-check";
 import { decodeBase64url, encodeBase64url } from "../../../src/lib/base64url.js";
+import { JWTError } from "../../../src/util/errors.js";
+import { refusal, runs } from "../../helpers.js";
 
 test("round-trips arbitrary bytes", () => {
 	const samples = [
@@ -66,7 +66,7 @@ test("[property] encoding matches Buffer's base64url for any bytes", () => {
 		fc.property(fc.uint8Array({ maxLength: 300 }), (bytes) => {
 			assert.equal(encodeBase64url(bytes), Buffer.from(bytes).toString("base64url"));
 		}),
-		{ numRuns: runs(2000) }
+		{ numRuns: runs(2000) },
 	);
 });
 
@@ -75,7 +75,7 @@ test("[property] any bytes round-trip to themselves", () => {
 		fc.property(fc.uint8Array({ maxLength: 300 }), (bytes) => {
 			assert.deepEqual(decodeBase64url(encodeBase64url(bytes)), bytes);
 		}),
-		{ numRuns: runs(2000) }
+		{ numRuns: runs(2000) },
 	);
 });
 
@@ -87,9 +87,9 @@ const nearlyBase64url = fc
 	.array(
 		fc.oneof(
 			{ weight: 20, arbitrary: fc.constantFrom(...ALPHABET) },
-			{ weight: 1, arbitrary: fc.constantFrom("=", "+", "/", " ", "\n", ".", "é", "\0") }
+			{ weight: 1, arbitrary: fc.constantFrom("=", "+", "/", " ", "\n", ".", "é", "\0") },
 		),
-		{ maxLength: 40 }
+		{ maxLength: 40 },
 	)
 	.map((chars) => chars.join(""));
 
@@ -98,7 +98,7 @@ test("[property] accepts and refuses exactly what the Buffer decoder did", () =>
 		fc.property(fc.oneof(nearlyBase64url, fc.string({ maxLength: 40 })), (encoded) => {
 			assert.deepEqual(portableDecode(encoded), bufferDecode(encoded));
 		}),
-		{ numRuns: runs(20000) }
+		{ numRuns: runs(20000) },
 	);
 });
 
@@ -113,8 +113,13 @@ test("[strictness] every last character with stray low bits is refused", () => {
 test("decodes the RFC 4648 §10 test vectors, unpadded", () => {
 	const text = new TextDecoder();
 	const vectors: Array<[string, string]> = [
-		["", ""], ["Zg", "f"], ["Zm8", "fo"], ["Zm9v", "foo"],
-		["Zm9vYg", "foob"], ["Zm9vYmE", "fooba"], ["Zm9vYmFy", "foobar"],
+		["", ""],
+		["Zg", "f"],
+		["Zm8", "fo"],
+		["Zm9v", "foo"],
+		["Zm9vYg", "foob"],
+		["Zm9vYmE", "fooba"],
+		["Zm9vYmFy", "foobar"],
 	];
 	for (const [encoded, decoded] of vectors) {
 		assert.equal(text.decode(decodeBase64url(encoded)), decoded);

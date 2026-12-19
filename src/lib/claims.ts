@@ -6,10 +6,10 @@
  * the claim, not its value.
  */
 
-import { JWTError } from "../util/errors.js";
-import { nowSeconds as readSeconds } from "../util/clock.js";
-import { MAX_STRING_CLAIM_LENGTH } from "./limits.js";
 import type { ClaimsPolicy } from "../types.js";
+import { nowSeconds as readSeconds } from "../util/clock.js";
+import { JWTError } from "../util/errors.js";
+import { MAX_STRING_CLAIM_LENGTH } from "./limits.js";
 
 function requireString(payload: Record<string, unknown>, claim: string): string {
 	const value = payload[claim];
@@ -20,14 +20,14 @@ function requireString(payload: Record<string, unknown>, claim: string): string 
 		throw new JWTError(
 			"JWT_CLAIM_VALIDATION_FAILED",
 			`Claim "${claim}" must be a non-empty string`,
-			{ claim }
+			{ claim },
 		);
 	}
 	if (value.length > MAX_STRING_CLAIM_LENGTH) {
 		throw new JWTError(
 			"JWT_CLAIM_VALIDATION_FAILED",
 			`Claim "${claim}" exceeds the length cap`,
-			{ claim }
+			{ claim },
 		);
 	}
 	return value;
@@ -42,7 +42,7 @@ function requireNumber(payload: Record<string, unknown>, claim: string): number 
 		throw new JWTError(
 			"JWT_CLAIM_VALIDATION_FAILED",
 			`Claim "${claim}" must be a finite number`,
-			{ claim }
+			{ claim },
 		);
 	}
 	return value;
@@ -66,7 +66,7 @@ export type { ValidateClaim } from "../types.js";
  */
 export async function validateClaims(
 	payload: Record<string, unknown>,
-	profile: ClaimsPolicy
+	profile: ClaimsPolicy,
 ): Promise<void> {
 	const nowSeconds = readSeconds(profile.now);
 	const skew = profile.maxClockSkew;
@@ -77,19 +77,19 @@ export async function validateClaims(
 		throw new JWTError(
 			"JWT_CLAIM_VALIDATION_FAILED",
 			"Token issuer is not trusted by this profile",
-			{ claim: "iss" }
+			{ claim: "iss" },
 		);
 	}
 
 	// aud - the profile's audience must be present (§3.9).
 	if (payload.aud === undefined) {
-		throw new JWTError("MISSING_CLAIM", "Required claim \"aud\" is missing", { claim: "aud" });
+		throw new JWTError("MISSING_CLAIM", 'Required claim "aud" is missing', { claim: "aud" });
 	}
 	if (!audienceMatches(payload.aud, profile.aud)) {
 		throw new JWTError(
 			"JWT_CLAIM_VALIDATION_FAILED",
 			"Token audience does not include this profile's audience",
-			{ claim: "aud" }
+			{ claim: "aud" },
 		);
 	}
 
@@ -102,11 +102,9 @@ export async function validateClaims(
 	// iat - required, may not be in the future.
 	const iat = requireNumber(payload, "iat");
 	if (iat > nowSeconds + skew) {
-		throw new JWTError(
-			"JWT_CLAIM_VALIDATION_FAILED",
-			"Token issued-at time is in the future",
-			{ claim: "iat" }
-		);
+		throw new JWTError("JWT_CLAIM_VALIDATION_FAILED", "Token issued-at time is in the future", {
+			claim: "iat",
+		});
 	}
 
 	// maxTokenAge - enforced independently of exp (LW-life.2). This bounds how
@@ -126,7 +124,7 @@ export async function validateClaims(
 		throw new JWTError(
 			"JWT_CLAIM_VALIDATION_FAILED",
 			"Token's declared lifetime (exp - iat) exceeds the profile's maximum",
-			{ claim: "exp" }
+			{ claim: "exp" },
 		);
 	}
 
@@ -134,11 +132,9 @@ export async function validateClaims(
 	if (payload.nbf !== undefined) {
 		const nbf = requireNumber(payload, "nbf");
 		if (nbf > nowSeconds + skew) {
-			throw new JWTError(
-				"JWT_CLAIM_VALIDATION_FAILED",
-				"Token is not yet valid",
-				{ claim: "nbf" }
-			);
+			throw new JWTError("JWT_CLAIM_VALIDATION_FAILED", "Token is not yet valid", {
+				claim: "nbf",
+			});
 		}
 	}
 
@@ -157,7 +153,7 @@ export async function validateClaims(
 			throw new JWTError(
 				"JWT_CLAIM_VALIDATION_FAILED",
 				"Token subject does not match this profile",
-				{ claim: "sub" }
+				{ claim: "sub" },
 			);
 		}
 	}
@@ -168,13 +164,16 @@ export async function validateClaims(
 			try {
 				await validate(payload[claim], payload);
 			} catch (cause) {
-				if (cause instanceof JWTError && (cause.code === "JWT_CLAIM_VALIDATION_FAILED" || cause.code === "MISSING_CLAIM")) {
+				if (
+					cause instanceof JWTError &&
+					(cause.code === "JWT_CLAIM_VALIDATION_FAILED" || cause.code === "MISSING_CLAIM")
+				) {
 					throw cause;
 				}
 				throw new JWTError(
 					"JWT_CLAIM_VALIDATION_FAILED",
 					`Custom validation for claim "${claim}" failed`,
-					{ claim, cause }
+					{ claim, cause },
 				);
 			}
 		}

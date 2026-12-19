@@ -5,7 +5,7 @@
 # publish to.
 #
 # Note on action versions: this repo forward-pins the shared actions
-# (checkout@v7, setup-node@v6), which are reused below. The three Pages actions
+# (checkout@v7, setup-bun@v2), which are reused below. The three Pages actions
 # use their canonical stable majors - bump them to match whatever the org pins
 # if the runner cannot resolve these.
 name: Docs
@@ -21,7 +21,7 @@ on:
       - "typedoc.json"
       - "tsconfig.json"
       - "package.json"
-      - "package-lock.json"
+      - "bun.lock"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -46,17 +46,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          node-version-file: ".nvmrc"
-          cache: npm
+          bun-version-file: package.json
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Build API docs
-        run: npm run docs
+        run: bun run docs
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6

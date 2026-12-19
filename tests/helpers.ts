@@ -1,8 +1,8 @@
 /** Shared test utilities: crafting arbitrary (including malicious) tokens. */
 
+import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHmac } from "node:crypto";
-import assert from "node:assert/strict";
 import { JWTError, type JWTErrorCode } from "../src/util/errors.js";
 
 export function nowSeconds(): number {
@@ -28,7 +28,7 @@ export function craftHmacToken(
 	header: Record<string, unknown>,
 	payload: Record<string, unknown>,
 	secret: Uint8Array,
-	alg: string = "HS256"
+	alg: string = "HS256",
 ): string {
 	const signingInput = `${b64uJson(header)}.${b64uJson(payload)}`;
 	const signature = createHmac(HMAC_HASH[alg] as string, secret)
@@ -46,7 +46,7 @@ export function craftHmacTokenRaw(
 	headerJson: string,
 	payloadJson: string,
 	secret: Uint8Array,
-	alg: string = "HS256"
+	alg: string = "HS256",
 ): string {
 	const signingInput = `${Buffer.from(headerJson).toString("base64url")}.${Buffer.from(payloadJson).toString("base64url")}`;
 	const signature = createHmac(HMAC_HASH[alg] as string, secret)
@@ -59,15 +59,13 @@ export function craftHmacTokenRaw(
 export function craftUnsignedToken(
 	header: Record<string, unknown>,
 	payload: Record<string, unknown>,
-	signature: string = ""
+	signature: string = "",
 ): string {
 	return `${b64uJson(header)}.${b64uJson(payload)}.${signature}`;
 }
 
 /** A standard well-formed claim set for the default test profile. */
-export function standardClaims(
-	overrides: Record<string, unknown> = {}
-): Record<string, unknown> {
+export function standardClaims(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 	const now = nowSeconds();
 	return {
 		iss: "https://auth.example.com",

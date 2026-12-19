@@ -7,16 +7,11 @@
  */
 
 import { importJWK, importPKCS8, importSPKI } from "jose";
-import { JWTError } from "../util/errors.js";
-import { resolveAlgorithm, type AlgorithmInfo } from "../lib/algorithms.js";
-import { validateHMACSecret } from "../lib/entropy.js";
+import { type AlgorithmInfo, resolveAlgorithm } from "../lib/algorithms.js";
 import { decodeBase64url } from "../lib/base64url.js";
-import {
-	createLacewingKey,
-	SetAlg,
-	type LacewingKey,
-	type StaticJWK,
-} from "../types.js";
+import { validateHMACSecret } from "../lib/entropy.js";
+import { createLacewingKey, type LacewingKey, SetAlg, type StaticJWK } from "../types.js";
+import { JWTError } from "../util/errors.js";
 
 /**
  * Refuse an RSA key below `minBits`, whichever way it arrived (JWK, PEM or
@@ -27,7 +22,10 @@ export function assertRsaModulus(key: unknown, minBits: number, alg: string): vo
 	const algorithm = (key as CryptoKey).algorithm as { modulusLength?: number } | undefined;
 	const bits = algorithm?.modulusLength;
 	if (typeof bits === "number" && bits < minBits) {
-		throw new JWTError("KEY_TYPE_MISMATCH", `${alg} requires an RSA modulus of at least ${minBits} bits`);
+		throw new JWTError(
+			"KEY_TYPE_MISMATCH",
+			`${alg} requires an RSA modulus of at least ${minBits} bits`,
+		);
 	}
 }
 
@@ -52,7 +50,7 @@ function assertJwkMatches(jwk: StaticJWK, alg: string, info: AlgorithmInfo): voi
 	if (jwk.kty !== info.kty) {
 		throw new JWTError(
 			"KEY_TYPE_MISMATCH",
-			`Key type "${jwk.kty}" cannot be used with ${alg} (expected ${info.kty})`
+			`Key type "${jwk.kty}" cannot be used with ${alg} (expected ${info.kty})`,
 		);
 	}
 	if (info.crv !== undefined && jwk.crv !== info.crv) {
@@ -61,7 +59,7 @@ function assertJwkMatches(jwk: StaticJWK, alg: string, info: AlgorithmInfo): voi
 	if (typeof jwk.alg === "string" && jwk.alg !== alg) {
 		throw new JWTError(
 			"KEY_TYPE_MISMATCH",
-			"JWK declares a different algorithm than it is being imported for"
+			"JWK declares a different algorithm than it is being imported for",
 		);
 	}
 	if (info.kty === "RSA" && typeof jwk.n === "string") {
@@ -69,7 +67,7 @@ function assertJwkMatches(jwk: StaticJWK, alg: string, info: AlgorithmInfo): voi
 		if (modulusBits < info.minKeyBits) {
 			throw new JWTError(
 				"KEY_TYPE_MISMATCH",
-				`${alg} requires an RSA modulus of at least ${info.minKeyBits} bits`
+				`${alg} requires an RSA modulus of at least ${info.minKeyBits} bits`,
 			);
 		}
 	}
@@ -80,7 +78,7 @@ function assertCryptoKeyMatches(key: CryptoKey, alg: string, info: AlgorithmInfo
 	if (algorithm.name !== expectedWebCryptoName(alg, info)) {
 		throw new JWTError(
 			"KEY_TYPE_MISMATCH",
-			`CryptoKey algorithm "${algorithm.name}" cannot be used with ${alg}`
+			`CryptoKey algorithm "${algorithm.name}" cannot be used with ${alg}`,
 		);
 	}
 	if (info.kty === "EC" && algorithm.namedCurve !== info.crv) {
@@ -98,7 +96,7 @@ function importSecret(material: KeyMaterial, info: AlgorithmInfo): { key: Uint8A
 		if (material.includes("-----BEGIN")) {
 			throw new JWTError(
 				"KEY_TYPE_MISMATCH",
-				"PEM key material cannot be used as an HMAC secret"
+				"PEM key material cannot be used as an HMAC secret",
 			);
 		}
 		secret = new TextEncoder().encode(material);
@@ -113,7 +111,7 @@ function importSecret(material: KeyMaterial, info: AlgorithmInfo): { key: Uint8A
 	} else {
 		throw new JWTError(
 			"KEY_IMPORT_FAILED",
-			"HMAC secrets must be a Uint8Array, string, or oct JWK"
+			"HMAC secrets must be a Uint8Array, string, or oct JWK",
 		);
 	}
 	validateHMACSecret(secret, info);
@@ -123,7 +121,7 @@ function importSecret(material: KeyMaterial, info: AlgorithmInfo): { key: Uint8A
 async function importAsymmetric(
 	material: KeyMaterial,
 	alg: string,
-	info: AlgorithmInfo
+	info: AlgorithmInfo,
 ): Promise<{ key: unknown; keyType: "public" | "private" }> {
 	if (material instanceof CryptoKey) {
 		assertCryptoKeyMatches(material, alg, info);
@@ -142,7 +140,7 @@ async function importAsymmetric(
 		}
 		throw new JWTError(
 			"KEY_IMPORT_FAILED",
-			"Unsupported PEM - only PKCS#8 private keys and SPKI public keys are accepted"
+			"Unsupported PEM - only PKCS#8 private keys and SPKI public keys are accepted",
 		);
 	}
 	if (material instanceof Uint8Array) {
@@ -150,10 +148,7 @@ async function importAsymmetric(
 	}
 	if (typeof material === "object" && material !== null) {
 		assertJwkMatches(material, alg, info);
-		const key = await importJWK(
-			material as Parameters<typeof importJWK>[0],
-			alg
-		);
+		const key = await importJWK(material as Parameters<typeof importJWK>[0], alg);
 		return { key, keyType: keyTypeOfJwk(material) };
 	}
 	throw new JWTError("KEY_IMPORT_FAILED", "Unsupported key material");
@@ -173,7 +168,7 @@ async function importAsymmetric(
  */
 export async function importKey<const Alg extends string>(
 	material: KeyMaterial,
-	algorithm: Alg | AlgorithmInfo<Alg>
+	algorithm: Alg | AlgorithmInfo<Alg>,
 ): Promise<LacewingKey<Alg>> {
 	const info = resolveAlgorithm(algorithm);
 	const alg = SetAlg(info.name) as Alg & ReturnType<typeof SetAlg>;

@@ -123,7 +123,7 @@ are not available. A JWS handed to `jwtDecrypt`, or a JWE handed to
 decryption profiles the same way.
 
 The `A192*` algorithms (`A192KW`, `A192GCMKW`, `A192GCM`, `A192CBC-HS384`)
-work on Node 24, but WebCrypto in browsers and some edge runtimes does not
+work on Node 26, but WebCrypto in browsers and some edge runtimes does not
 implement 192-bit AES. If tokens must be decrypted outside Node, use the
 `A128*` or `A256*` variants. There is no security reason to prefer 192-bit
 anyway.

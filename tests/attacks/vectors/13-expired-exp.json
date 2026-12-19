@@ -6,5 +6,9 @@
 	"relatedRequirements": ["8725-3.9.1"],
 	"expectedCode": "JWT_EXPIRED",
 	"profile": "hmac",
-	"recipe": { "kind": "hmac", "header": { "alg": "HS256", "typ": "at+jwt" }, "nowClaims": { "iat": -600, "exp": -300 } }
+	"recipe": {
+		"kind": "hmac",
+		"header": { "alg": "HS256", "typ": "at+jwt" },
+		"nowClaims": { "iat": -600, "exp": -300 }
+	}
 }

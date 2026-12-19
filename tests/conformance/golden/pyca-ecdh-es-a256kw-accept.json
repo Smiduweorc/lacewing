@@ -17,17 +17,11 @@
 		"typ": "at+jwt",
 		"issuer": "https://auth.example.com",
 		"audience": "https://api.example.com",
-		"keyManagementAlgorithms": [
-			"ECDH-ES+A256KW"
-		],
-		"contentEncryptionAlgorithms": [
-			"A256GCM"
-		],
+		"keyManagementAlgorithms": ["ECDH-ES+A256KW"],
+		"contentEncryptionAlgorithms": ["A256GCM"],
 		"maxTokenAge": "15m"
 	},
-	"relatedRequirements": [
-		"LW-enc.2"
-	],
+	"relatedRequirements": ["LW-enc.2"],
 	"expect": {
 		"outcome": "accept",
 		"claims": {

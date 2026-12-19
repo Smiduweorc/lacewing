@@ -5,13 +5,6 @@
 		"types": ["node"],
 		"rootDir": "../"
 	},
-	"include": [
-		"./**/*.ts",
-		"../index.ts",
-		"../examples/**/*.ts",
-		"../src/**/*.ts"
-	],
-	"exclude": [
-		"./types/fixtures/**"
-	]
+	"include": ["./**/*.ts", "../index.ts", "../examples/**/*.ts", "../src/**/*.ts"],
+	"exclude": ["./types/fixtures/**"]
 }

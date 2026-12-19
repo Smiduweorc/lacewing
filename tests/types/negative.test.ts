@@ -11,17 +11,21 @@
  * this test goes red - which is the entire point.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
 const PROJECT = join(HERE, "tsconfig.json");
 
-/** Each fixture, and the TypeScript error code it must still provoke. */
+/**
+ * Each fixture, and the TypeScript error code it must still provoke. TypeScript 7
+ * reports a missing property (TS2741, TS2739) where TypeScript 6 reported the
+ * enclosing argument (TS2345); either way the fixture must fail to compile.
+ */
 const FIXTURES: Array<{ file: string; code: string; why: string }> = [
 	{
 		file: "untrusted-to-verified.ts",
@@ -40,12 +44,12 @@ const FIXTURES: Array<{ file: string; code: string; why: string }> = [
 	},
 	{
 		file: "profile-requires-typ.ts",
-		code: "TS2345",
+		code: "TS2741",
 		why: "a profile without a typ must not typecheck",
 	},
 	{
 		file: "raw-key-cannot-sign.ts",
-		code: "TS2345",
+		code: "TS2739",
 		why: "a bare CryptoKey must not be signable - keys come through importKey",
 	},
 	{
@@ -60,15 +64,15 @@ const FIXTURES: Array<{ file: string; code: string; why: string }> = [
 	},
 	{
 		file: "remote-jwks-requires-numbers.ts",
-		code: "TS2345",
+		code: "TS2739",
 		why: "a remote JWKS must name its cache, cooldown and timeout numbers",
 	},
 ];
 
 const tsc = spawnSync(
 	process.execPath,
-	[join(ROOT, "node_modules", "typescript", "bin", "tsc"), "--noEmit", "-p", PROJECT],
-	{ cwd: ROOT, encoding: "utf8" }
+	[join(ROOT, "node_modules", "typescript7", "bin", "tsc"), "--noEmit", "-p", PROJECT],
+	{ cwd: ROOT, encoding: "utf8" },
 );
 const output = `${tsc.stdout ?? ""}${tsc.stderr ?? ""}`;
 
@@ -76,7 +80,7 @@ test("[LW-decode.1] the negative type fixtures still fail to compile", () => {
 	assert.notEqual(
 		tsc.status,
 		0,
-		"tsc SUCCEEDED on the negative fixtures - a type-level guarantee has been lost:\n" + output
+		`tsc SUCCEEDED on the negative fixtures - a type-level guarantee has been lost:\n${output}`,
 	);
 });
 
@@ -89,7 +93,7 @@ for (const { file, code, why } of FIXTURES) {
 		assert.ok(lines.length > 0, `tsc reported no error for ${file}:\n${output}`);
 		assert.ok(
 			lines.some((l) => l.includes(code)),
-			`expected ${code} in ${file}, got:\n${lines.join("\n")}`
+			`expected ${code} in ${file}, got:\n${lines.join("\n")}`,
 		);
 	});
 }

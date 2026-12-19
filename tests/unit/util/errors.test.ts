@@ -1,5 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import * as root from "../../../index.js";
 import { JWTError, type JWTErrorCode } from "../../../src/util/errors.js";
 
@@ -23,9 +23,14 @@ const CODES = [
 	"MAX_LIFETIME_EXCEEDED",
 	"BEARER_PARSE_FAILED",
 ] as const satisfies readonly JWTErrorCode[];
-const everyCodeListed: Exclude<JWTErrorCode, (typeof CODES)[number]> extends never ? true : never = true;
+const everyCodeListed: Exclude<JWTErrorCode, (typeof CODES)[number]> extends never ? true : never =
+	true;
 
-const CLAIM_CODES = new Set(["JWT_CLAIM_VALIDATION_FAILED", "MISSING_CLAIM", "PAYLOAD_HYGIENE_VIOLATION"]);
+const CLAIM_CODES = new Set([
+	"JWT_CLAIM_VALIDATION_FAILED",
+	"MISSING_CLAIM",
+	"PAYLOAD_HYGIENE_VIOLATION",
+]);
 
 function build(code: JWTErrorCode, message: string): JWTError {
 	return CLAIM_CODES.has(code)
@@ -46,12 +51,20 @@ test("every code builds one JWTError class, named JWTError, that is an Error", (
 });
 
 test("messages carry the lacewing prefix exactly once", () => {
-	assert.equal(new JWTError("JWT_INVALID", "Token has an empty segment").message, "lacewing: Token has an empty segment");
-	assert.equal(String(new JWTError("JWT_REVOKED", "Token has been revoked")), "JWTError: lacewing: Token has been revoked");
+	assert.equal(
+		new JWTError("JWT_INVALID", "Token has an empty segment").message,
+		"lacewing: Token has an empty segment",
+	);
+	assert.equal(
+		String(new JWTError("JWT_REVOKED", "Token has been revoked")),
+		"JWTError: lacewing: Token has been revoked",
+	);
 });
 
 test("claim codes name the claim; the others carry no claim property", () => {
-	const missing = new JWTError("MISSING_CLAIM", "Required claim \"exp\" is missing", { claim: "exp" });
+	const missing = new JWTError("MISSING_CLAIM", 'Required claim "exp" is missing', {
+		claim: "exp",
+	});
 	assert.equal(missing.claim, "exp");
 	const hygiene = new JWTError("PAYLOAD_HYGIENE_VIOLATION", "no", { claim: "password" });
 	assert.equal(hygiene.claim, "password");
@@ -63,7 +76,10 @@ test("claim codes name the claim; the others carry no claim property", () => {
 test("a cause is kept for operators, and absent when none was given", () => {
 	const cause = new Error("underlying");
 	assert.equal(new JWTError("JWKS_FETCH_FAILED", "fetch failed", { cause }).cause, cause);
-	const claimed = new JWTError("JWT_CLAIM_VALIDATION_FAILED", "custom", { claim: "scope", cause });
+	const claimed = new JWTError("JWT_CLAIM_VALIDATION_FAILED", "custom", {
+		claim: "scope",
+		cause,
+	});
 	assert.equal(claimed.cause, cause);
 	assert.equal("cause" in new JWTError("JWT_INVALID", "bad"), false);
 });
@@ -71,10 +87,22 @@ test("a cause is kept for operators, and absent when none was given", () => {
 test("the root export holds JWTError and none of the 1.x subclasses", () => {
 	assert.equal(root.JWTError, JWTError);
 	for (const removed of [
-		"JWTInvalid", "JWTExpired", "JWTClaimValidationFailed", "MissingClaim", "AlgorithmNotAllowed",
-		"KeyImportFailed", "KeyTypeMismatch", "KeyExportFailed", "EntropyCheckFailed", "JWKSFetchFailed",
-		"JWKSNoMatchingKey", "JWTRevoked", "RevocationCheckFailed", "PayloadHygieneViolation",
-		"MaxLifetimeExceeded", "BearerParseFailed",
+		"JWTInvalid",
+		"JWTExpired",
+		"JWTClaimValidationFailed",
+		"MissingClaim",
+		"AlgorithmNotAllowed",
+		"KeyImportFailed",
+		"KeyTypeMismatch",
+		"KeyExportFailed",
+		"EntropyCheckFailed",
+		"JWKSFetchFailed",
+		"JWKSNoMatchingKey",
+		"JWTRevoked",
+		"RevocationCheckFailed",
+		"PayloadHygieneViolation",
+		"MaxLifetimeExceeded",
+		"BearerParseFailed",
 	]) {
 		assert.equal(removed in root, false, removed);
 	}

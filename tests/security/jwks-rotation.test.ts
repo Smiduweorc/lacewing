@@ -6,13 +6,12 @@
  * Skippable locally with LACEWING_SKIP_SECURITY=1; always on in CI.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../helpers.js";
-import { createRemoteJWKSet } from "../../index.js";
-import { generateKeyPair, exportKeyJWK } from "../../index.js";
+import { test } from "node:test";
+import { createRemoteJWKSet, exportKeyJWK, generateKeyPair } from "../../index.js";
 import { resolveAlgorithm } from "../../src/lib/algorithms.js";
-import { SetAlg, type JwtHeader, type StaticJWK } from "../../src/types.js";
+import { type JwtHeader, SetAlg, type StaticJWK } from "../../src/types.js";
+import { refusal } from "../helpers.js";
 
 const skip = process.env.LACEWING_SKIP_SECURITY === "1";
 
@@ -34,7 +33,10 @@ function jwks(keys: StaticJWK[]): Response {
 	});
 }
 
-function countingFetch(script: Array<() => Response>): { fetch: typeof fetch; calls: () => number } {
+function countingFetch(script: Array<() => Response>): {
+	fetch: typeof fetch;
+	calls: () => number;
+} {
 	let calls = 0;
 	const impl = (async () => {
 		const step = script[Math.min(calls, script.length - 1)] as () => Response;
@@ -44,10 +46,20 @@ function countingFetch(script: Array<() => Response>): { fetch: typeof fetch; ca
 	return { fetch: impl, calls: () => calls };
 }
 
-test("@security [8725-3.10.2] key rotation: an unknown kid triggers exactly one refetch, then resolves", { skip }, async (t) => {
+test("@security [8725-3.10.2] key rotation: an unknown kid triggers exactly one refetch, then resolves", {
+	skip,
+}, async (t) => {
 	t.mock.timers.enable({ apis: ["Date"], now: 1_767_225_600_000 });
-	const { fetch, calls } = countingFetch([() => jwks([aliceJwk]), () => jwks([aliceJwk, bobJwk])]);
-	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cooldownSeconds: 1, cacheTtlSeconds: 300 });
+	const { fetch, calls } = countingFetch([
+		() => jwks([aliceJwk]),
+		() => jwks([aliceJwk, bobJwk]),
+	]);
+	const source = createRemoteJWKSet(URL_, {
+		...REQUIRED,
+		fetch,
+		cooldownSeconds: 1,
+		cacheTtlSeconds: 300,
+	});
 
 	await source.getVerificationKey(header("alice"), ALLOWED); // fetch #1
 	t.mock.timers.tick(1000); // past the cooldown, so the rotation refetch is allowed
@@ -56,19 +68,31 @@ test("@security [8725-3.10.2] key rotation: an unknown kid triggers exactly one 
 	assert.equal(calls(), 2, "one initial fetch + one rotation refetch");
 });
 
-test("@security unknown-kid flooding cannot drive a fetch storm (cooldown holds)", { skip }, async () => {
+test("@security unknown-kid flooding cannot drive a fetch storm (cooldown holds)", {
+	skip,
+}, async () => {
 	const { fetch, calls } = countingFetch([() => jwks([aliceJwk])]);
 	// Long cooldown: after the first fetch, no unknown kid may trigger another.
-	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cooldownSeconds: 300, cacheTtlSeconds: 300 });
+	const source = createRemoteJWKSet(URL_, {
+		...REQUIRED,
+		fetch,
+		cooldownSeconds: 300,
+		cacheTtlSeconds: 300,
+	});
 
 	await source.getVerificationKey(header("alice"), ALLOWED); // fetch #1 (populates cache)
 	for (let i = 0; i < 100; i++) {
-		await assert.rejects(source.getVerificationKey(header(`attacker-${i}`), ALLOWED), refusal("JWKS_NO_MATCHING_KEY"));
+		await assert.rejects(
+			source.getVerificationKey(header(`attacker-${i}`), ALLOWED),
+			refusal("JWKS_NO_MATCHING_KEY"),
+		);
 	}
 	assert.equal(calls(), 1, "100 unknown-kid requests must not cause a second fetch");
 });
 
-test("@security a JWKS endpoint that goes down does not evict still-valid cached keys", { skip }, async (t) => {
+test("@security a JWKS endpoint that goes down does not evict still-valid cached keys", {
+	skip,
+}, async (t) => {
 	t.mock.timers.enable({ apis: ["Date"], now: 1_767_225_600_000 });
 	const counted = countingFetch([
 		() => jwks([aliceJwk]),
@@ -80,7 +104,12 @@ test("@security a JWKS endpoint that goes down does not evict still-valid cached
 	// TTL 0: once the cooldown passes, every call re-attempts a fetch; the
 	// second fails, but the previously-good key must still resolve.
 	const { calls } = counted;
-	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cacheTtlSeconds: 0, cooldownSeconds: 1 });
+	const source = createRemoteJWKSet(URL_, {
+		...REQUIRED,
+		fetch,
+		cacheTtlSeconds: 0,
+		cooldownSeconds: 1,
+	});
 	await source.getVerificationKey(header("alice"), ALLOWED);
 	t.mock.timers.tick(1000);
 	const resolved = await source.getVerificationKey(header("alice"), ALLOWED);

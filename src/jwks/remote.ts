@@ -12,13 +12,13 @@
  * - entries for algorithms Lacewing has no descriptor for are dropped
  */
 
-import { JWTError } from "../util/errors.js";
-import { resolveFromJwks, validateJwksShape } from "./local.js";
-import { vouchForKeySource } from "./trusted.js";
-import { requireClock, type Clock } from "../util/clock.js";
-import { emit, requireOnEvent, type OnEvent } from "../util/events.js";
 import type { AlgorithmInfo } from "../lib/algorithms.js";
 import type { JwtHeader, KeySource, ResolvedVerificationKey, StaticJWK } from "../types.js";
+import { type Clock, requireClock } from "../util/clock.js";
+import { JWTError } from "../util/errors.js";
+import { emit, type OnEvent, requireOnEvent } from "../util/events.js";
+import { resolveFromJwks, validateJwksShape } from "./local.js";
+import { vouchForKeySource } from "./trusted.js";
 
 const DEFAULT_STALE_WHILE_ERROR_SECONDS = 3600;
 const MAX_CACHE_TTL_SECONDS = 86400;
@@ -80,7 +80,13 @@ function cacheTtlFrom(response: Response, fallbackSeconds: number): number {
 	return Math.min(Math.max(ttl, 0), MAX_CACHE_TTL_SECONDS);
 }
 
-function numberInRange(value: unknown, min: number, max: number, field: string, unit: string): number {
+function numberInRange(
+	value: unknown,
+	min: number,
+	max: number,
+	field: string,
+	unit: string,
+): number {
 	if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
 		throw new TypeError(`JWKS ${field} is required: a number of ${unit} from ${min} to ${max}`);
 	}
@@ -127,24 +133,35 @@ async function readCappedText(response: Response, maxBytes: number): Promise<str
 }
 
 /** Create a {@link KeySource} that fetches and caches a remote JWKS. */
-export function createRemoteJWKSet(
-	url: URL | string,
-	options: RemoteJWKSetOptions
-): KeySource {
+export function createRemoteJWKSet(url: URL | string, options: RemoteJWKSetOptions): KeySource {
 	const jwksUrl = new URL(url);
 	if (jwksUrl.protocol !== "https:") {
 		throw new TypeError("JWKS URLs must use https");
 	}
 	if (typeof options !== "object" || options === null) {
-		throw new TypeError("createRemoteJWKSet needs cacheTtlSeconds, cooldownSeconds and timeoutMs");
+		throw new TypeError(
+			"createRemoteJWKSet needs cacheTtlSeconds, cooldownSeconds and timeoutMs",
+		);
 	}
 	const callerFetch = options.fetch;
 	const clock = requireClock(options.now, "createRemoteJWKSet");
 	const onEvent = requireOnEvent(options.onEvent, "createRemoteJWKSet");
 	const href = jwksUrl.href;
-	const fallbackTtl = numberInRange(options.cacheTtlSeconds, 0, MAX_CACHE_TTL_SECONDS, "cacheTtlSeconds", "seconds");
+	const fallbackTtl = numberInRange(
+		options.cacheTtlSeconds,
+		0,
+		MAX_CACHE_TTL_SECONDS,
+		"cacheTtlSeconds",
+		"seconds",
+	);
 	const cooldownMs =
-		numberInRange(options.cooldownSeconds, 1, MAX_COOLDOWN_SECONDS, "cooldownSeconds", "seconds") * 1000;
+		numberInRange(
+			options.cooldownSeconds,
+			1,
+			MAX_COOLDOWN_SECONDS,
+			"cooldownSeconds",
+			"seconds",
+		) * 1000;
 	const timeoutMs = numberInRange(options.timeoutMs, 1, 2 ** 31 - 1, "timeoutMs", "milliseconds");
 	const staleWhileErrorMs =
 		numberInRange(
@@ -152,7 +169,7 @@ export function createRemoteJWKSet(
 			0,
 			MAX_STALE_WHILE_ERROR_SECONDS,
 			"staleWhileErrorSeconds",
-			"seconds"
+			"seconds",
 		) * 1000;
 
 	let cachedKeys: StaticJWK[] | undefined;
@@ -174,17 +191,15 @@ export function createRemoteJWKSet(
 			try {
 				response = await fetch(jwksUrl, init);
 			} catch (cause) {
-				throw new JWTError(
-					"JWKS_FETCH_FAILED",
-					"JWKS endpoint could not be reached",
-					{ cause }
-				);
+				throw new JWTError("JWKS_FETCH_FAILED", "JWKS endpoint could not be reached", {
+					cause,
+				});
 			}
 		}
 		if (!response.ok) {
 			throw new JWTError(
 				"JWKS_FETCH_FAILED",
-				`JWKS endpoint responded with status ${response.status}`
+				`JWKS endpoint responded with status ${response.status}`,
 			);
 		}
 		const body = await readCappedText(response, MAX_RESPONSE_BYTES);
@@ -198,11 +213,9 @@ export function createRemoteJWKSet(
 		try {
 			keys = validateJwksShape(parsed);
 		} catch (cause) {
-			throw new JWTError(
-				"JWKS_FETCH_FAILED",
-				"JWKS response is not a valid key set",
-				{ cause }
-			);
+			throw new JWTError("JWKS_FETCH_FAILED", "JWKS response is not a valid key set", {
+				cause,
+			});
 		}
 		cachedKeys = keys;
 		expiresAtMs = clock() + cacheTtlFrom(response, fallbackTtl) * 1000;
@@ -253,7 +266,7 @@ export function createRemoteJWKSet(
 				"JWKS_FETCH_FAILED",
 				cachedKeys === undefined
 					? "JWKS fetch is cooling down after a recent failure"
-					: "JWKS keys are stale beyond the stale-while-error window"
+					: "JWKS keys are stale beyond the stale-while-error window",
 			);
 		}
 		try {
@@ -270,7 +283,7 @@ export function createRemoteJWKSet(
 	return vouchForKeySource({
 		async getVerificationKey(
 			header: JwtHeader,
-			allowedAlgorithms: readonly AlgorithmInfo[]
+			allowedAlgorithms: readonly AlgorithmInfo[],
 		): Promise<ResolvedVerificationKey> {
 			await ensureFresh();
 			try {

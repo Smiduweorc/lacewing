@@ -4,19 +4,19 @@
  * probe or flood; these tests pin down that they cannot.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
-	SignJWT,
-	jwtVerify,
 	defineProfile,
-	generateSecret,
-	MemoryRevocationStore,
 	type ExpectedJwtProfile,
+	generateSecret,
+	jwtVerify,
+	MemoryRevocationStore,
 	type RevocationStore,
+	SignJWT,
 	type TokenRevocationContext,
 } from "../../index.js";
-import { craftHmacToken, nowSeconds, standardClaims, refusal } from "../helpers.js";
+import { craftHmacToken, nowSeconds, refusal, standardClaims } from "../helpers.js";
 
 const skip = process.env.LACEWING_SKIP_SECURITY === "1";
 
@@ -53,7 +53,7 @@ test("@security [LW-rev.3] forged-token flooding never reaches the store", { ski
 			{ alg: "HS256", typ: "at+jwt" },
 			standardClaims({ jti: `forged-${i}` }),
 			// A secret the profile does not trust: signatures never verify.
-			generateSecret("HS256").key as Uint8Array
+			generateSecret("HS256").key as Uint8Array,
 		);
 		await assert.rejects(jwtVerify(token, profile));
 	}
@@ -67,11 +67,17 @@ test("@security [LW-rev.4] a store that hangs then times out fails closed", { sk
 			throw new Error("store timeout");
 		},
 	};
-	const token = await new SignJWT("at+jwt").issuer(ISSUER).audience(AUDIENCE).expiresIn("5m").sign(hmac);
+	const token = await new SignJWT("at+jwt")
+		.issuer(ISSUER)
+		.audience(AUDIENCE)
+		.expiresIn("5m")
+		.sign(hmac);
 	await assert.rejects(jwtVerify(token, profileWith(slow)), refusal("REVOCATION_CHECK_FAILED"));
 });
 
-test("@security [LW-rev.2] the in-memory store does not treat an expired revocation as live", { skip }, async () => {
+test("@security [LW-rev.2] the in-memory store does not treat an expired revocation as live", {
+	skip,
+}, async () => {
 	const store = new MemoryRevocationStore();
 	const now = nowSeconds();
 	// Revoke a jti whose token already expired: the revocation need not outlive it.

@@ -11,20 +11,20 @@
  * never rot. Like the attack corpus, this directory is append-only.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
-	defineProfile,
 	defineDecryptionProfile,
-	jwtVerify,
-	jwtDecrypt,
-	importKey,
+	defineProfile,
 	importEncryptionKey,
+	importKey,
 	type JWTErrorCode,
+	jwtDecrypt,
+	jwtVerify,
 	type StaticJWK,
 } from "../../index.js";
 import { refusal } from "../helpers.js";
@@ -55,14 +55,17 @@ interface GoldenVector {
 }
 
 const GOLDEN_DIR = join(dirname(fileURLToPath(import.meta.url)), "golden");
-const files = readdirSync(GOLDEN_DIR).filter((f) => f.endsWith(".json")).sort();
+const files = readdirSync(GOLDEN_DIR)
+	.filter((f) => f.endsWith(".json"))
+	.sort();
 
 assert.ok(files.length > 0, "the golden-vector directory must not be empty");
 
 for (const file of files) {
 	const vector = JSON.parse(readFileSync(join(GOLDEN_DIR, file), "utf8")) as GoldenVector;
 	const tags = vector.relatedRequirements.map((id) => `[${id}]`).join("");
-	const verdict = vector.expect.outcome === "accept" ? "accepted" : `rejected with ${vector.expect.code}`;
+	const verdict =
+		vector.expect.outcome === "accept" ? "accepted" : `rejected with ${vector.expect.code}`;
 
 	test(`${tags} golden/${file}: ${vector.name} - ${verdict}`, async (t) => {
 		// Golden tokens carry fixed timestamps; pin the clock so they never rot.
@@ -78,22 +81,24 @@ for (const file of files) {
 		const outcome =
 			vector.format === "jws"
 				? jwtVerify(
-					vector.token,
-					defineProfile({
-						...base,
-						algorithms: vector.profile.algorithms as string[],
-						keys: await importKey(vector.key, vector.keyAlg),
-					})
-				)
+						vector.token,
+						defineProfile({
+							...base,
+							algorithms: vector.profile.algorithms as string[],
+							keys: await importKey(vector.key, vector.keyAlg),
+						}),
+					)
 				: jwtDecrypt(
-					vector.token,
-					defineDecryptionProfile({
-						...base,
-						keyManagementAlgorithms: vector.profile.keyManagementAlgorithms as string[],
-						contentEncryptionAlgorithms: vector.profile.contentEncryptionAlgorithms as string[],
-						key: await importEncryptionKey(vector.key, vector.keyAlg),
-					})
-				);
+						vector.token,
+						defineDecryptionProfile({
+							...base,
+							keyManagementAlgorithms: vector.profile
+								.keyManagementAlgorithms as string[],
+							contentEncryptionAlgorithms: vector.profile
+								.contentEncryptionAlgorithms as string[],
+							key: await importEncryptionKey(vector.key, vector.keyAlg),
+						}),
+					);
 
 		if (vector.expect.outcome === "accept") {
 			const { payload } = await outcome;

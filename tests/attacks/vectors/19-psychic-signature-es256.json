@@ -6,5 +6,9 @@
 	"relatedRequirements": ["8725-3.4.1"],
 	"expectedCode": "JWT_INVALID",
 	"profile": "es256",
-	"recipe": { "kind": "unsigned", "header": { "alg": "ES256", "typ": "at+jwt" }, "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }
+	"recipe": {
+		"kind": "unsigned",
+		"header": { "alg": "ES256", "typ": "at+jwt" },
+		"signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	}
 }

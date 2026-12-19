@@ -1,15 +1,15 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
-	SignJWT,
-	jwtVerify,
-	defineProfile,
 	createRemoteJWKSet,
+	defineProfile,
+	exportKeyJWK,
 	generateKeyPair,
 	generateSecret,
-	exportKeyJWK,
+	jwtVerify,
 	type LacewingEvent,
 	type RevocationStore,
+	SignJWT,
 	type StaticJWK,
 } from "../../../index.js";
 import { resolveAlgorithm } from "../../../src/lib/algorithms.js";
@@ -33,12 +33,21 @@ function recorder(): { events: LacewingEvent[]; onEvent: (event: LacewingEvent) 
 }
 
 async function hmacSetup(
-	extra: Record<string, unknown>
+	extra: Record<string, unknown>,
 ): Promise<{ token: string; profile: ReturnType<typeof defineProfile> }> {
 	const secret = generateSecret("HS256");
-	const token = await new SignJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").sign(secret);
+	const token = await new SignJWT("at+jwt")
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("5m")
+		.sign(secret);
 	const profile = defineProfile({
-		typ: "at+jwt", issuer: ISS, audience: AUD, algorithms: ["HS256"], keys: secret, maxTokenAge: "5m",
+		typ: "at+jwt",
+		issuer: ISS,
+		audience: AUD,
+		algorithms: ["HS256"],
+		keys: secret,
+		maxTokenAge: "5m",
 		...extra,
 	});
 	return { token, profile };
@@ -46,7 +55,11 @@ async function hmacSetup(
 
 test("[LW-rev.4] a fail-open profile reports the store error it let through, with its cause", async () => {
 	const { events, onEvent } = recorder();
-	const { token, profile } = await hmacSetup({ revocation: brokenStore, unsafeFailOpenOnRevocationError: true, onEvent });
+	const { token, profile } = await hmacSetup({
+		revocation: brokenStore,
+		unsafeFailOpenOnRevocationError: true,
+		onEvent,
+	});
 	await assert.doesNotReject(jwtVerify(token, profile));
 	assert.equal(events.length, 1);
 	const [event] = events;
@@ -57,7 +70,10 @@ test("[LW-rev.4] a fail-open profile reports the store error it let through, wit
 test("[LW-rev.4] a fail-closed profile throws and reports nothing", async () => {
 	const { events, onEvent } = recorder();
 	const { token, profile } = await hmacSetup({ revocation: brokenStore, onEvent });
-	await assert.rejects(jwtVerify(token, profile), { name: "JWTError", code: "REVOCATION_CHECK_FAILED" });
+	await assert.rejects(jwtVerify(token, profile), {
+		name: "JWTError",
+		code: "REVOCATION_CHECK_FAILED",
+	});
 	assert.equal(events.length, 0);
 });
 
@@ -73,10 +89,19 @@ test("a listener that throws does not change the verification outcome", async ()
 });
 
 test("onEvent must be a function", () => {
-	assert.throws(() => defineProfile({
-		typ: "at+jwt", issuer: ISS, audience: AUD, algorithms: ["HS256"], keys: generateSecret("HS256"), maxTokenAge: "5m",
-		onEvent: "log" as never,
-	}), TypeError);
+	assert.throws(
+		() =>
+			defineProfile({
+				typ: "at+jwt",
+				issuer: ISS,
+				audience: AUD,
+				algorithms: ["HS256"],
+				keys: generateSecret("HS256"),
+				maxTokenAge: "5m",
+				onEvent: "log" as never,
+			}),
+		TypeError,
+	);
 	assert.throws(() => createRemoteJWKSet(URL_, { ...REQUIRED, onEvent: 1 as never }), TypeError);
 });
 
@@ -107,13 +132,19 @@ test("[LW-jwks.2] stale serving is reported per verification, with how stale, an
 
 	clockMs = T0 + (300 + 45) * 1000; // 45s past the cache lifetime, past the cooldown
 	await source.getVerificationKey(header, ALLOWED);
-	assert.deepEqual(events.map((e) => e.type), ["jwks-refresh-failed", "jwks-stale-serving"]);
+	assert.deepEqual(
+		events.map((e) => e.type),
+		["jwks-refresh-failed", "jwks-stale-serving"],
+	);
 	assert.equal((events[0] as { url: string }).url, URL_);
 	assert.equal((events[1] as { staleForSeconds: number }).staleForSeconds, 45);
 
 	clockMs += 1000; // inside the cooldown: no fetch, still stale
 	await source.getVerificationKey(header, ALLOWED);
-	assert.deepEqual(events.map((e) => e.type), ["jwks-refresh-failed", "jwks-stale-serving", "jwks-stale-serving"]);
+	assert.deepEqual(
+		events.map((e) => e.type),
+		["jwks-refresh-failed", "jwks-stale-serving", "jwks-stale-serving"],
+	);
 });
 
 test("concurrent verifications sharing one failed fetch report it once", async () => {
@@ -131,15 +162,31 @@ test("concurrent verifications sharing one failed fetch report it once", async (
 test("an inline { jwksUri } config reports through the profile's onEvent", async () => {
 	const { events, onEvent } = recorder();
 	const original = globalThis.fetch;
-	globalThis.fetch = (async () => new Response("down", { status: 503 })) as unknown as typeof fetch;
+	globalThis.fetch = (async () =>
+		new Response("down", { status: 503 })) as unknown as typeof fetch;
 	try {
 		const profile = defineProfile({
-			typ: "at+jwt", issuer: ISS, audience: AUD, algorithms: ["EdDSA"], maxTokenAge: "5m", onEvent,
+			typ: "at+jwt",
+			issuer: ISS,
+			audience: AUD,
+			algorithms: ["EdDSA"],
+			maxTokenAge: "5m",
+			onEvent,
 			keys: { jwksUri: URL_, ...REQUIRED },
 		});
-		const token = await new SignJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("5m").sign(alice.privateKey);
-		await assert.rejects(jwtVerify(token, profile), { name: "JWTError", code: "JWKS_FETCH_FAILED" });
-		assert.deepEqual(events.map((e) => e.type), ["jwks-refresh-failed"]);
+		const token = await new SignJWT("at+jwt")
+			.issuer(ISS)
+			.audience(AUD)
+			.expiresIn("5m")
+			.sign(alice.privateKey);
+		await assert.rejects(jwtVerify(token, profile), {
+			name: "JWTError",
+			code: "JWKS_FETCH_FAILED",
+		});
+		assert.deepEqual(
+			events.map((e) => e.type),
+			["jwks-refresh-failed"],
+		);
 	} finally {
 		globalThis.fetch = original;
 	}

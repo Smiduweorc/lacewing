@@ -1,20 +1,20 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
-	SignJWT,
-	EncryptJWT,
-	jwtVerify,
-	jwtDecrypt,
-	defineProfile,
-	defineDecryptionProfile,
 	createRemoteJWKSet,
-	generateSecret,
+	defineDecryptionProfile,
+	defineProfile,
+	EncryptJWT,
+	exportKeyJWK,
 	generateDirectKey,
 	generateKeyPair,
-	exportKeyJWK,
-	unsafeDecode,
+	generateSecret,
+	jwtDecrypt,
+	jwtVerify,
 	MemoryRevocationStore,
+	SignJWT,
 	type StaticJWK,
+	unsafeDecode,
 } from "../../../index.js";
 import { resolveAlgorithm } from "../../../src/lib/algorithms.js";
 import { SetAlg } from "../../../src/types.js";
@@ -26,7 +26,10 @@ const T0_SECONDS = T0 / 1000;
 
 test("SignJWT stamps iat, nbf and exp from its clock", async () => {
 	const token = await new SignJWT("at+jwt", { now: () => T0 + 999 })
-		.issuer(ISS).audience(AUD).notBefore("1m").expiresIn("10m")
+		.issuer(ISS)
+		.audience(AUD)
+		.notBefore("1m")
+		.expiresIn("10m")
 		.sign(generateSecret("HS256"));
 	const { payload } = unsafeDecode(token);
 	assert.equal(payload.iat, T0_SECONDS, "milliseconds are floored to whole seconds");
@@ -36,11 +39,21 @@ test("SignJWT stamps iat, nbf and exp from its clock", async () => {
 
 test("EncryptJWT stamps from its clock, and the decryption profile judges by its own", async () => {
 	const key = generateDirectKey("A256GCM");
-	const token = await new EncryptJWT("at+jwt", { now: () => T0 }).issuer(ISS).audience(AUD).expiresIn("10m").encrypt(key);
+	const token = await new EncryptJWT("at+jwt", { now: () => T0 })
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("10m")
+		.encrypt(key);
 	let clockMs = T0 + 60_000;
 	const profile = defineDecryptionProfile({
-		typ: "at+jwt", issuer: ISS, audience: AUD, keyManagementAlgorithms: ["dir"], contentEncryptionAlgorithms: ["A256GCM"],
-		key, maxTokenAge: "15m", now: () => clockMs,
+		typ: "at+jwt",
+		issuer: ISS,
+		audience: AUD,
+		keyManagementAlgorithms: ["dir"],
+		contentEncryptionAlgorithms: ["A256GCM"],
+		key,
+		maxTokenAge: "15m",
+		now: () => clockMs,
 	});
 	await assert.doesNotReject(jwtDecrypt(token, profile));
 	clockMs = T0 + 600_000 + 5_000; // exp plus the default 5s skew
@@ -49,19 +62,47 @@ test("EncryptJWT stamps from its clock, and the decryption profile judges by its
 
 test("a verification profile judges expiry by its clock, not the system's", async () => {
 	const secret = generateSecret("HS256");
-	const token = await new SignJWT("at+jwt", { now: () => T0 }).issuer(ISS).audience(AUD).expiresIn("10m").sign(secret);
-	const at = (ms: number): ReturnType<typeof defineProfile> => defineProfile({
-		typ: "at+jwt", issuer: ISS, audience: AUD, algorithms: ["HS256"], keys: secret, maxTokenAge: "15m", now: () => ms,
+	const token = await new SignJWT("at+jwt", { now: () => T0 })
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("10m")
+		.sign(secret);
+	const at = (ms: number): ReturnType<typeof defineProfile> =>
+		defineProfile({
+			typ: "at+jwt",
+			issuer: ISS,
+			audience: AUD,
+			algorithms: ["HS256"],
+			keys: secret,
+			maxTokenAge: "15m",
+			now: () => ms,
+		});
+	await assert.doesNotReject(
+		jwtVerify(token, at(T0 + 600_000 + 4_999)),
+		"one ms inside exp + skew",
+	);
+	await assert.rejects(jwtVerify(token, at(T0 + 600_000 + 5_000)), {
+		name: "JWTError",
+		code: "JWT_EXPIRED",
 	});
-	await assert.doesNotReject(jwtVerify(token, at(T0 + 600_000 + 4_999)), "one ms inside exp + skew");
-	await assert.rejects(jwtVerify(token, at(T0 + 600_000 + 5_000)), { name: "JWTError", code: "JWT_EXPIRED" });
 });
 
 test("the default clock is Date.now, read at call time", async (t) => {
 	t.mock.timers.enable({ apis: ["Date"], now: T0 });
 	const secret = generateSecret("HS256");
-	const profile = defineProfile({ typ: "at+jwt", issuer: ISS, audience: AUD, algorithms: ["HS256"], keys: secret, maxTokenAge: "15m" });
-	const token = await new SignJWT("at+jwt").issuer(ISS).audience(AUD).expiresIn("10m").sign(secret);
+	const profile = defineProfile({
+		typ: "at+jwt",
+		issuer: ISS,
+		audience: AUD,
+		algorithms: ["HS256"],
+		keys: secret,
+		maxTokenAge: "15m",
+	});
+	const token = await new SignJWT("at+jwt")
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("10m")
+		.sign(secret);
 	assert.equal(unsafeDecode(token).payload.iat, T0_SECONDS);
 	t.mock.timers.tick(600_000 + 5_000);
 	await assert.rejects(jwtVerify(token, profile), { name: "JWTError", code: "JWT_EXPIRED" });
@@ -77,7 +118,11 @@ test("a remote JWKS expires its cache by its clock", async () => {
 	}) as unknown as typeof globalThis.fetch;
 	let clockMs = T0;
 	const source = createRemoteJWKSet("https://auth.example.com/jwks", {
-		cacheTtlSeconds: 300, cooldownSeconds: 30, timeoutMs: 5000, fetch, now: () => clockMs,
+		cacheTtlSeconds: 300,
+		cooldownSeconds: 30,
+		timeoutMs: 5000,
+		fetch,
+		now: () => clockMs,
 	});
 	const header = { alg: SetAlg("EdDSA"), typ: "at+jwt", kid: "k" };
 	const allowed = [resolveAlgorithm("EdDSA")];
@@ -106,17 +151,43 @@ test("now must be a function everywhere it is accepted", () => {
 	assert.throws(() => new SignJWT("at+jwt", bad), TypeError);
 	assert.throws(() => new EncryptJWT("at+jwt", bad), TypeError);
 	assert.throws(() => new MemoryRevocationStore(bad), TypeError);
-	assert.throws(() => createRemoteJWKSet("https://a.example.com/jwks", { cacheTtlSeconds: 1, cooldownSeconds: 1, timeoutMs: 1, ...bad }), TypeError);
-	assert.throws(() => defineProfile({
-		typ: "at+jwt", issuer: ISS, audience: AUD, algorithms: ["HS256"], keys: generateSecret("HS256"), maxTokenAge: "5m", ...bad,
-	}), TypeError);
+	assert.throws(
+		() =>
+			createRemoteJWKSet("https://a.example.com/jwks", {
+				cacheTtlSeconds: 1,
+				cooldownSeconds: 1,
+				timeoutMs: 1,
+				...bad,
+			}),
+		TypeError,
+	);
+	assert.throws(
+		() =>
+			defineProfile({
+				typ: "at+jwt",
+				issuer: ISS,
+				audience: AUD,
+				algorithms: ["HS256"],
+				keys: generateSecret("HS256"),
+				maxTokenAge: "5m",
+				...bad,
+			}),
+		TypeError,
+	);
 });
 
 test("notBefore at or after expiresIn is refused, one second before is fine", async () => {
 	const secret = generateSecret("HS256");
 	const key = generateDirectKey("A256GCM");
-	const sign = (nbf: number): Promise<string> => new SignJWT("at+jwt").issuer(ISS).audience(AUD).notBefore(nbf).expiresIn(600).sign(secret);
-	const encrypt = (nbf: number): Promise<string> => new EncryptJWT("at+jwt").issuer(ISS).audience(AUD).notBefore(nbf).expiresIn(600).encrypt(key);
+	const sign = (nbf: number): Promise<string> =>
+		new SignJWT("at+jwt").issuer(ISS).audience(AUD).notBefore(nbf).expiresIn(600).sign(secret);
+	const encrypt = (nbf: number): Promise<string> =>
+		new EncryptJWT("at+jwt")
+			.issuer(ISS)
+			.audience(AUD)
+			.notBefore(nbf)
+			.expiresIn(600)
+			.encrypt(key);
 	for (const build of [sign, encrypt]) {
 		await assert.rejects(build(600), TypeError, "nbf equal to exp");
 		await assert.rejects(build(601), TypeError, "nbf after exp");
@@ -128,21 +199,51 @@ test("notBefore at or after expiresIn is refused, one second before is fine", as
 // clock returning NaN made an expired token verify and signed exp: null.
 test("a clock that returns NaN, Infinity or a non-number throws instead of failing open", async () => {
 	const secret = generateSecret("HS256");
-	const token = await new SignJWT("at+jwt", { now: () => T0 }).issuer(ISS).audience(AUD).expiresIn("1m").sign(secret);
+	const token = await new SignJWT("at+jwt", { now: () => T0 })
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("1m")
+		.sign(secret);
 	for (const broken of [Number.NaN, Number.POSITIVE_INFINITY, "1767225600000", undefined]) {
 		const now = (): number => broken as number;
-		const profile = defineProfile({ typ: "at+jwt", issuer: ISS, audience: AUD, algorithms: ["HS256"], keys: secret, maxTokenAge: "5m", now });
+		const profile = defineProfile({
+			typ: "at+jwt",
+			issuer: ISS,
+			audience: AUD,
+			algorithms: ["HS256"],
+			keys: secret,
+			maxTokenAge: "5m",
+			now,
+		});
 		await assert.rejects(jwtVerify(token, profile), TypeError, `verify with ${String(broken)}`);
-		await assert.rejects(new SignJWT("at+jwt", { now }).issuer(ISS).audience(AUD).expiresIn("1m").sign(secret), TypeError);
-		await assert.rejects(new MemoryRevocationStore({ now }).isRevoked({ jti: "j", exp: 1, iat: 1 }), TypeError);
+		await assert.rejects(
+			new SignJWT("at+jwt", { now }).issuer(ISS).audience(AUD).expiresIn("1m").sign(secret),
+			TypeError,
+		);
+		await assert.rejects(
+			new MemoryRevocationStore({ now }).isRevoked({ jti: "j", exp: 1, iat: 1 }),
+			TypeError,
+		);
 	}
 });
 
 test("a clock is checked on every read, so one that breaks later still throws", async () => {
 	const secret = generateSecret("HS256");
 	let ms = T0;
-	const profile = defineProfile({ typ: "at+jwt", issuer: ISS, audience: AUD, algorithms: ["HS256"], keys: secret, maxTokenAge: "5m", now: () => ms });
-	const token = await new SignJWT("at+jwt", { now: () => T0 }).issuer(ISS).audience(AUD).expiresIn("1m").sign(secret);
+	const profile = defineProfile({
+		typ: "at+jwt",
+		issuer: ISS,
+		audience: AUD,
+		algorithms: ["HS256"],
+		keys: secret,
+		maxTokenAge: "5m",
+		now: () => ms,
+	});
+	const token = await new SignJWT("at+jwt", { now: () => T0 })
+		.issuer(ISS)
+		.audience(AUD)
+		.expiresIn("1m")
+		.sign(secret);
 	await assert.doesNotReject(jwtVerify(token, profile));
 	ms = Number.NaN;
 	await assert.rejects(jwtVerify(token, profile), TypeError);

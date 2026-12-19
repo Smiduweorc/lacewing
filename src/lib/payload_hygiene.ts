@@ -47,7 +47,8 @@ const PEM_PRIVATE_KEY = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
 const JWT_LIKE = /^eyJ[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*$/;
 // A compact JWE: header, encrypted key (empty under `dir`), IV, ciphertext,
 // tag. Encrypted or not, a token inside a token is a credential in plaintext.
-const JWE_LIKE = /^eyJ[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{10,}$/;
+const JWE_LIKE =
+	/^eyJ[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{10,}$/;
 
 /**
  * Standard OAuth/OIDC claim names that describe *this* token rather than
@@ -94,7 +95,7 @@ function sensitiveNameFragment(name: string): string | undefined {
 	for (const word of words) {
 		joined += word;
 		const fragment = SENSITIVE_NAME_FRAGMENTS.find(
-			(candidate) => joined.endsWith(candidate) || joined.endsWith(`${candidate}s`)
+			(candidate) => joined.endsWith(candidate) || joined.endsWith(`${candidate}s`),
 		);
 		if (fragment !== undefined) {
 			return fragment;
@@ -133,7 +134,7 @@ function isLuhnValidCardNumber(value: string): boolean {
 		return false;
 	}
 	const brandMatches = CARD_BRANDS.some(
-		([prefix, lengths]) => prefix.test(digits) && lengths.includes(digits.length)
+		([prefix, lengths]) => prefix.test(digits) && lengths.includes(digits.length),
 	);
 	return brandMatches && passesLuhn(digits);
 }
@@ -144,7 +145,7 @@ function checkValue(topLevelClaim: string, value: string): void {
 			"PAYLOAD_HYGIENE_VIOLATION",
 			`Claim "${topLevelClaim}" contains a PEM private-key block. ` +
 				"JWS payloads are readable plaintext - never embed key material.",
-			{ claim: topLevelClaim }
+			{ claim: topLevelClaim },
 		);
 	}
 	if (JWT_LIKE.test(value) || JWE_LIKE.test(value)) {
@@ -152,7 +153,7 @@ function checkValue(topLevelClaim: string, value: string): void {
 			"PAYLOAD_HYGIENE_VIOLATION",
 			`Claim "${topLevelClaim}" contains what looks like another JWT. ` +
 				"Embedding tokens in tokens leaks credentials to anyone who can read the payload.",
-			{ claim: topLevelClaim }
+			{ claim: topLevelClaim },
 		);
 	}
 	if (isLuhnValidCardNumber(value)) {
@@ -160,7 +161,7 @@ function checkValue(topLevelClaim: string, value: string): void {
 			"PAYLOAD_HYGIENE_VIOLATION",
 			`Claim "${topLevelClaim}" contains what looks like a payment card number. ` +
 				"JWS payloads are readable plaintext - never embed cardholder data.",
-			{ claim: topLevelClaim }
+			{ claim: topLevelClaim },
 		);
 	}
 }
@@ -169,7 +170,7 @@ function scanNode(
 	topLevelClaim: string,
 	path: string[],
 	value: unknown,
-	allowedPaths: ReadonlySet<string>
+	allowedPaths: ReadonlySet<string>,
 ): void {
 	if (typeof value === "string") {
 		checkValue(topLevelClaim, value);
@@ -201,7 +202,7 @@ function scanNode(
 					`Claim "${topLevelClaim}" contains a nested field whose name matches "${fragment}". ` +
 						"JWS payloads are readable plaintext - do not put secrets in tokens. " +
 						`If this is a false positive, waive that field with unsafeAllowClaim(${describePath(nestedPath)}).`,
-					{ claim: topLevelClaim }
+					{ claim: topLevelClaim },
 				);
 			}
 			scanNode(topLevelClaim, nestedPath, nested, allowedPaths);
@@ -216,7 +217,7 @@ function scanNode(
  */
 export function scanPayloadForSensitiveData(
 	payload: Record<string, unknown>,
-	allowedPaths: ReadonlySet<string> = new Set()
+	allowedPaths: ReadonlySet<string> = new Set(),
 ): void {
 	for (const [claim, value] of Object.entries(payload)) {
 		if (allowedPaths.has(claimPathKey([claim]))) {
@@ -229,7 +230,7 @@ export function scanPayloadForSensitiveData(
 				`Claim name "${claim}" matches the sensitive-name heuristic ("${fragment}"). ` +
 					"JWS payloads are readable plaintext - do not put secrets in tokens. " +
 					`If this is a false positive, waive it with unsafeAllowClaim(${describePath([claim])}).`,
-				{ claim }
+				{ claim },
 			);
 		}
 		scanNode(claim, [claim], value, allowedPaths);

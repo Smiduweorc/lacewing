@@ -10,7 +10,7 @@
  * them, e.g. `Request`/`Response`).
  */
 
-import { readHeaderValue, type HeaderSource } from "./source.js";
+import { type HeaderSource, readHeaderValue } from "./source.js";
 
 // RFC 6265 cookie-name token; value charset covers compact JWTs.
 const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~A-Za-z0-9]+$/;
@@ -42,7 +42,7 @@ export function buildTokenCookie(token: string, options: TokenCookieOptions = {}
 	}
 	const sameSite = options.sameSite ?? "Lax";
 	if (sameSite !== "Lax" && sameSite !== "Strict") {
-		throw new TypeError("SameSite must be \"Lax\" or \"Strict\" - \"None\" is not supported");
+		throw new TypeError('SameSite must be "Lax" or "Strict" - "None" is not supported');
 	}
 	const path = options.path ?? "/";
 	// RFC 6265 path-value: any CHAR except controls and ";".
@@ -82,7 +82,7 @@ export function buildTokenCookie(token: string, options: TokenCookieOptions = {}
 export function setTokenCookie(
 	headers: Headers,
 	token: string,
-	options: TokenCookieOptions = {}
+	options: TokenCookieOptions = {},
 ): void {
 	headers.append("Set-Cookie", buildTokenCookie(token, options));
 }
@@ -90,11 +90,11 @@ export function setTokenCookie(
 /** Expire a previously set token cookie. */
 export function clearTokenCookie(
 	headers: Headers,
-	options: Pick<TokenCookieOptions, "name" | "path" | "domain"> = {}
+	options: Pick<TokenCookieOptions, "name" | "path" | "domain"> = {},
 ): void {
 	headers.append(
 		"Set-Cookie",
-		buildTokenCookie("x", { ...options, maxAgeSeconds: 0 }).replace(/^([^=]+)=x;/, "$1=;")
+		buildTokenCookie("x", { ...options, maxAgeSeconds: 0 }).replace(/^([^=]+)=x;/, "$1=;"),
 	);
 }
 
@@ -110,7 +110,7 @@ export function clearTokenCookie(
  */
 export function readTokenCookie(
 	source: HeaderSource,
-	name: string = DEFAULT_COOKIE_NAME
+	name: string = DEFAULT_COOKIE_NAME,
 ): string | undefined {
 	const cookieHeader = readHeaderValue(source, "cookie", "readTokenCookie");
 	if (typeof cookieHeader !== "string" || cookieHeader.length > 16384) {

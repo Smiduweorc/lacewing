@@ -44,7 +44,7 @@ echo "Preparing $tag..."
 npm version "$version" --no-git-tag-version --allow-same-version >/dev/null
 
 # Regenerate the changelog including the new tag.
-npx git-cliff --config cliff.toml --tag "$tag" --output CHANGELOG.md
+bunx git-cliff --config cliff.toml --tag "$tag" --output CHANGELOG.md
 
 git add -A
 git commit -m "chore(release): prepare for $tag"
@@ -58,7 +58,7 @@ export GIT_CLIFF_TEMPLATE="\
 		- {% if commit.breaking %}(breaking) {% endif %}{{ commit.message | upper_first }} ({{ commit.id | truncate(length=7, end=\"\") }})\
 	{% endfor %}
 	{% endfor %}"
-changelog="$(npx git-cliff --config cliff.toml --unreleased --strip all)"
+changelog="$(bunx git-cliff --config cliff.toml --unreleased --strip all)"
 git tag -a "$tag" -m "Release $tag" -m "$changelog"
 
 echo "Done!"

@@ -7,9 +7,17 @@
 	"excludeInternal": true,
 	"readme": "README.md",
 	"treatWarningsAsErrors": true,
-	"projectDocuments": ["GETTING-STARTED.md", "guides/*.md", "MIGRATING.md", "ADVISORIES.md", "SECURITY.md", "CHANGELOG.md", "NOTICE.md"],
+	"projectDocuments": [
+		"GETTING-STARTED.md",
+		"guides/*.md",
+		"MIGRATING.md",
+		"ADVISORIES.md",
+		"SECURITY.md",
+		"CHANGELOG.md",
+		"NOTICE.md"
+	],
 	"externalSymbolLinkMappings": {
-		"typescript": {
+		"@typescript/old": {
 			"TypeError": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/TypeError"
 		}
 	},

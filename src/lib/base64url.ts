@@ -31,7 +31,9 @@ export function encodeBase64url(bytes: Uint8Array): string {
 	let i = 0;
 	for (; i + 2 < bytes.length; i += 3) {
 		const n =
-			((bytes[i] as number) << 16) | ((bytes[i + 1] as number) << 8) | (bytes[i + 2] as number);
+			((bytes[i] as number) << 16) |
+			((bytes[i + 1] as number) << 8) |
+			(bytes[i + 2] as number);
 		out += char(n >> 18) + char((n >> 12) & 63) + char((n >> 6) & 63) + char(n & 63);
 	}
 	const rest = bytes.length - i;

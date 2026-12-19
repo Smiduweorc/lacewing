@@ -7,7 +7,7 @@
  */
 
 import { JWTError } from "../util/errors.js";
-import { readHeaderValue, type HeaderSource } from "./source.js";
+import { type HeaderSource, readHeaderValue } from "./source.js";
 
 // RFC 6750 credentials: exact-case scheme, a single SP, one token68.
 const BEARER = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/;
@@ -34,14 +34,14 @@ export function parseBearer(source: HeaderSource): string {
 	if (value.length > MAX_HEADER_LENGTH) {
 		throw new JWTError(
 			"BEARER_PARSE_FAILED",
-			"Authorization header exceeds the maximum length"
+			"Authorization header exceeds the maximum length",
 		);
 	}
 	const match = BEARER.exec(value);
 	if (match === null) {
 		throw new JWTError(
 			"BEARER_PARSE_FAILED",
-			"Authorization header failed strict Bearer parsing (expected exactly \"Bearer <token>\")"
+			'Authorization header failed strict Bearer parsing (expected exactly "Bearer <token>")',
 		);
 	}
 	return match[1] as string;

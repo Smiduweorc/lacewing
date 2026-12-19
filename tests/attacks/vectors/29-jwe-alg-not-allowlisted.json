@@ -6,5 +6,8 @@
 	"relatedRequirements": ["8725-3.1.1", "LW-enc.2"],
 	"expectedCode": "ALGORITHM_NOT_ALLOWED",
 	"target": "decrypt",
-	"recipe": { "kind": "jweCrafted", "header": { "alg": "A256KW", "enc": "A256GCM", "typ": "at+jwt" } }
+	"recipe": {
+		"kind": "jweCrafted",
+		"header": { "alg": "A256KW", "enc": "A256GCM", "typ": "at+jwt" }
+	}
 }

@@ -6,18 +6,18 @@
  * survive verification.
  */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import fc from "fast-check";
-import { runs } from "../helpers.js";
 import {
-	SignJWT,
-	jwtVerify,
 	defineProfile,
+	type ExpectedJwtProfile,
 	generateKeyPair,
 	JWTError,
-	type ExpectedJwtProfile,
+	jwtVerify,
+	SignJWT,
 } from "../../index.js";
+import { runs } from "../helpers.js";
 
 const ISSUER = "https://auth.example.com";
 const AUDIENCE = "https://api.example.com";
@@ -55,12 +55,15 @@ test("[8725-3.3.1] flipping any single character of a valid token causes a typed
 				const mutated = validToken.slice(0, index) + ch + validToken.slice(index + 1);
 				fc.pre(mutated !== validToken);
 				await assert.rejects(jwtVerify(mutated, profile), (error) => {
-					assert.ok(error instanceof JWTError, `expected a JWTError, got ${(error as Error)?.constructor?.name}`);
+					assert.ok(
+						error instanceof JWTError,
+						`expected a JWTError, got ${(error as Error)?.constructor?.name}`,
+					);
 					return true;
 				});
-			}
+			},
 		),
-		{ numRuns: runs(80) }
+		{ numRuns: runs(80) },
 	);
 });
 

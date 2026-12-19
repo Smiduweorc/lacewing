@@ -1,11 +1,11 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { refusal } from "../../helpers.js";
+import { test } from "node:test";
 import { createRemoteJWKSet } from "../../../src/jwks/remote.js";
-import { generateKeyPair } from "../../../src/key/generate.js";
 import { exportKeyJWK } from "../../../src/key/export.js";
+import { generateKeyPair } from "../../../src/key/generate.js";
 import { resolveAlgorithm } from "../../../src/lib/algorithms.js";
-import { SetAlg, type JwtHeader, type StaticJWK } from "../../../src/types.js";
+import { type JwtHeader, SetAlg, type StaticJWK } from "../../../src/types.js";
+import { refusal } from "../../helpers.js";
 
 const alice = await generateKeyPair("EdDSA", { extractable: true });
 const bob = await generateKeyPair("EdDSA", { extractable: true });
@@ -31,7 +31,10 @@ function jwksResponse(keys: StaticJWK[], headers: Record<string, string> = {}): 
 }
 
 /** fetch stub that serves a scripted sequence of responses/errors. */
-function scriptedFetch(script: Array<() => Response>): { fetch: typeof fetch; calls: () => number } {
+function scriptedFetch(script: Array<() => Response>): {
+	fetch: typeof fetch;
+	calls: () => number;
+} {
 	let calls = 0;
 	const impl = (async () => {
 		const step = script[Math.min(calls, script.length - 1)] as () => Response;
@@ -59,7 +62,12 @@ test("honors Cache-Control max-age over the configured TTL", async () => {
 	const { fetch, calls } = scriptedFetch([
 		() => jwksResponse([aliceJwk], { "cache-control": "public, max-age=3600" }),
 	]);
-	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cacheTtlSeconds: 0, cooldownSeconds: 1 });
+	const source = createRemoteJWKSet(URL_, {
+		...REQUIRED,
+		fetch,
+		cacheTtlSeconds: 0,
+		cooldownSeconds: 1,
+	});
 	await source.getVerificationKey(header("alice"), ALLOWED);
 	await source.getVerificationKey(header("alice"), ALLOWED);
 	assert.equal(calls(), 1);
@@ -78,7 +86,10 @@ test("refetches once on unknown kid (rotation), then fails closed", async (t) =>
 	await assert.doesNotReject(source.getVerificationKey(header("bob"), ALLOWED));
 	assert.equal(calls(), 2);
 	// Still-unknown kids fail closed.
-	await assert.rejects(source.getVerificationKey(header("carol"), ALLOWED), refusal("JWKS_NO_MATCHING_KEY"));
+	await assert.rejects(
+		source.getVerificationKey(header("carol"), ALLOWED),
+		refusal("JWKS_NO_MATCHING_KEY"),
+	);
 });
 
 test("[LW-jwks.1] cooldown prevents unknown-kid fetch storms", async () => {
@@ -88,7 +99,7 @@ test("[LW-jwks.1] cooldown prevents unknown-kid fetch storms", async () => {
 	for (let i = 0; i < 25; i++) {
 		await assert.rejects(
 			source.getVerificationKey(header(`attacker-${i}`), ALLOWED),
-			refusal("JWKS_NO_MATCHING_KEY")
+			refusal("JWKS_NO_MATCHING_KEY"),
 		);
 	}
 	assert.equal(calls(), 1, "attacker-driven kids must not trigger refetches during cooldown");
@@ -103,7 +114,10 @@ test("non-OK responses and invalid bodies are typed fetch failures", async () =>
 	for (const respond of cases) {
 		const { fetch } = scriptedFetch([respond]);
 		const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cooldownSeconds: 1 });
-		await assert.rejects(source.getVerificationKey(header("alice"), ALLOWED), refusal("JWKS_FETCH_FAILED"));
+		await assert.rejects(
+			source.getVerificationKey(header("alice"), ALLOWED),
+			refusal("JWKS_FETCH_FAILED"),
+		);
 	}
 });
 
@@ -112,8 +126,15 @@ test("an error from a caller-supplied fetch comes back as itself, not wrapped", 
 	const failingFetch = (async () => {
 		throw refused;
 	}) as unknown as typeof fetch;
-	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch: failingFetch, cooldownSeconds: 1 });
-	await assert.rejects(source.getVerificationKey(header("alice"), ALLOWED), (error) => error === refused);
+	const source = createRemoteJWKSet(URL_, {
+		...REQUIRED,
+		fetch: failingFetch,
+		cooldownSeconds: 1,
+	});
+	await assert.rejects(
+		source.getVerificationKey(header("alice"), ALLOWED),
+		(error) => error === refused,
+	);
 });
 
 test("a failure of the global fetch is refused as JWKS_FETCH_FAILED, keeping the cause", async () => {
@@ -141,7 +162,12 @@ test("stale keys keep serving when the endpoint goes down after a good fetch", a
 		() => new Response("down", { status: 503 }),
 	]);
 	// TTL 0: every call past the cooldown is stale and wants a refresh.
-	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cacheTtlSeconds: 0, cooldownSeconds: 1 });
+	const source = createRemoteJWKSet(URL_, {
+		...REQUIRED,
+		fetch,
+		cacheTtlSeconds: 0,
+		cooldownSeconds: 1,
+	});
 	await source.getVerificationKey(header("alice"), ALLOWED);
 	t.mock.timers.tick(1000);
 	await assert.doesNotReject(source.getVerificationKey(header("alice"), ALLOWED));
@@ -152,7 +178,7 @@ test("concurrent verifications share a single fetch", async () => {
 	const { fetch, calls } = scriptedFetch([() => jwksResponse([aliceJwk])]);
 	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch });
 	await Promise.all(
-		Array.from({ length: 10 }, () => source.getVerificationKey(header("alice"), ALLOWED))
+		Array.from({ length: 10 }, () => source.getVerificationKey(header("alice"), ALLOWED)),
 	);
 	assert.equal(calls(), 1);
 });
@@ -181,7 +207,10 @@ test("[LW-jwks.2] stale keys stop serving once the stale-while-error window clos
 	// A key rotated out because it was compromised must not stay trusted for
 	// as long as an attacker can keep the endpoint down. The fetch is the
 	// caller's, so its own error is what surfaces.
-	await assert.rejects(source.getVerificationKey(header("alice"), ALLOWED), (error) => error === down);
+	await assert.rejects(
+		source.getVerificationKey(header("alice"), ALLOWED),
+		(error) => error === down,
+	);
 });
 
 test("[LW-jwks.2] the stale window is also enforced while cooling down", async () => {
@@ -199,15 +228,22 @@ test("[LW-jwks.2] the stale window is also enforced while cooling down", async (
 	});
 	await source.getVerificationKey(header("alice"), ALLOWED);
 	fail = true;
-	await assert.rejects(source.getVerificationKey(header("alice"), ALLOWED), refusal("JWKS_FETCH_FAILED"));
+	await assert.rejects(
+		source.getVerificationKey(header("alice"), ALLOWED),
+		refusal("JWKS_FETCH_FAILED"),
+	);
 });
 
 /** A source whose endpoint answers once with `cacheControl`, then is down for good. */
-function oneGoodFetch(cacheControl: string | undefined, staleWhileErrorSeconds?: number): {
+function oneGoodFetch(
+	cacheControl: string | undefined,
+	staleWhileErrorSeconds?: number,
+): {
 	source: ReturnType<typeof createRemoteJWKSet>;
 	calls: () => number;
 } {
-	const headers: Record<string, string> = cacheControl === undefined ? {} : { "cache-control": cacheControl };
+	const headers: Record<string, string> =
+		cacheControl === undefined ? {} : { "cache-control": cacheControl };
 	const { fetch, calls } = scriptedFetch([
 		() => jwksResponse([aliceJwk], headers),
 		() => new Response("down", { status: 503 }),
@@ -226,7 +262,7 @@ test("[LW-jwks.2] the stale window opens when the cache lifetime ends, whatever 
 		t.mock.timers.tick(maxAge * 1000 + 1000);
 		await assert.doesNotReject(
 			source.getVerificationKey(header("alice"), ALLOWED),
-			`max-age=${maxAge} must still coast after the endpoint fails`
+			`max-age=${maxAge} must still coast after the endpoint fails`,
 		);
 		assert.equal(calls(), 2);
 		t.mock.timers.reset();
@@ -240,7 +276,10 @@ test("[LW-jwks.2] the stale window edges: open one ms before it closes, shut at 
 	t.mock.timers.tick((300 + 600) * 1000 - 1);
 	await assert.doesNotReject(source.getVerificationKey(header("alice"), ALLOWED));
 	t.mock.timers.tick(1);
-	await assert.rejects(source.getVerificationKey(header("alice"), ALLOWED), refusal("JWKS_FETCH_FAILED"));
+	await assert.rejects(
+		source.getVerificationKey(header("alice"), ALLOWED),
+		refusal("JWKS_FETCH_FAILED"),
+	);
 });
 
 test("staleWhileErrorSeconds defaults to 3600 after the cache lifetime", async (t) => {
@@ -250,7 +289,10 @@ test("staleWhileErrorSeconds defaults to 3600 after the cache lifetime", async (
 	t.mock.timers.tick((60 + 3600) * 1000 - 1);
 	await assert.doesNotReject(source.getVerificationKey(header("alice"), ALLOWED));
 	t.mock.timers.tick(1);
-	await assert.rejects(source.getVerificationKey(header("alice"), ALLOWED), refusal("JWKS_FETCH_FAILED"));
+	await assert.rejects(
+		source.getVerificationKey(header("alice"), ALLOWED),
+		refusal("JWKS_FETCH_FAILED"),
+	);
 });
 
 test("staleWhileErrorSeconds is validated and capped at 86400", () => {
@@ -258,29 +300,42 @@ test("staleWhileErrorSeconds is validated and capped at 86400", () => {
 		assert.throws(
 			() => createRemoteJWKSet(URL_, { ...REQUIRED, staleWhileErrorSeconds: bad as number }),
 			TypeError,
-			`accepted ${String(bad)}`
+			`accepted ${String(bad)}`,
 		);
 	}
 	assert.doesNotThrow(() => createRemoteJWKSet(URL_, { ...REQUIRED, staleWhileErrorSeconds: 0 }));
-	assert.doesNotThrow(() => createRemoteJWKSet(URL_, { ...REQUIRED, staleWhileErrorSeconds: 86400 }));
+	assert.doesNotThrow(() =>
+		createRemoteJWKSet(URL_, { ...REQUIRED, staleWhileErrorSeconds: 86400 }),
+	);
 });
 
 test("cacheTtlSeconds, cooldownSeconds and timeoutMs are required and range-checked", () => {
 	const cases: Array<[keyof typeof REQUIRED, unknown[], number[]]> = [
-		["cacheTtlSeconds", [undefined, -1, Number.NaN, Number.POSITIVE_INFINITY, 86401, "300"], [0, 86400]],
+		[
+			"cacheTtlSeconds",
+			[undefined, -1, Number.NaN, Number.POSITIVE_INFINITY, 86401, "300"],
+			[0, 86400],
+		],
 		["cooldownSeconds", [undefined, 0, 0.5, -1, Number.NaN, 86401, "30"], [1, 86400]],
-		["timeoutMs", [undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31, "5000"], [1, 2 ** 31 - 1]],
+		[
+			"timeoutMs",
+			[undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31, "5000"],
+			[1, 2 ** 31 - 1],
+		],
 	];
 	for (const [field, bad, good] of cases) {
 		for (const value of bad) {
 			assert.throws(
 				() => createRemoteJWKSet(URL_, { ...REQUIRED, [field]: value } as never),
 				(error: unknown) => error instanceof TypeError && error.message.includes(field),
-				`${field} accepted ${String(value)}`
+				`${field} accepted ${String(value)}`,
 			);
 		}
 		for (const value of good) {
-			assert.doesNotThrow(() => createRemoteJWKSet(URL_, { ...REQUIRED, [field]: value }), `${field} refused ${value}`);
+			assert.doesNotThrow(
+				() => createRemoteJWKSet(URL_, { ...REQUIRED, [field]: value }),
+				`${field} refused ${value}`,
+			);
 		}
 	}
 	assert.throws(() => createRemoteJWKSet(URL_, undefined as never), TypeError);
@@ -304,8 +359,15 @@ test("[LW-jwks.3] an oversized response is refused via Content-Length, before re
 		},
 	})) as unknown as typeof fetch;
 	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch: impl, cooldownSeconds: 1 });
-	await assert.rejects(source.getVerificationKey(header("alice"), ALLOWED), refusal("JWKS_FETCH_FAILED"));
-	assert.equal(bodyRead, false, "the body must not be pulled once the declared size is oversized");
+	await assert.rejects(
+		source.getVerificationKey(header("alice"), ALLOWED),
+		refusal("JWKS_FETCH_FAILED"),
+	);
+	assert.equal(
+		bodyRead,
+		false,
+		"the body must not be pulled once the declared size is oversized",
+	);
 });
 
 test("[LW-jwks.3] an oversized chunked response is abandoned mid-stream", async () => {
@@ -325,13 +387,16 @@ test("[LW-jwks.3] an oversized chunked response is abandoned mid-stream", async 
 					controller.enqueue(chunk.slice());
 				},
 			}),
-			{ status: 200 }
+			{ status: 200 },
 		)) as unknown as typeof fetch;
 	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch: impl, cooldownSeconds: 1 });
-	await assert.rejects(source.getVerificationKey(header("alice"), ALLOWED), refusal("JWKS_FETCH_FAILED"));
+	await assert.rejects(
+		source.getVerificationKey(header("alice"), ALLOWED),
+		refusal("JWKS_FETCH_FAILED"),
+	);
 	assert.ok(
 		bytesProduced <= 2 * 1024 * 1024,
-		`stream should be abandoned near the 1MB cap, produced ${bytesProduced} bytes`
+		`stream should be abandoned near the 1MB cap, produced ${bytesProduced} bytes`,
 	);
 });
 
@@ -342,18 +407,27 @@ test("[LW-jwks.4] symmetric keys are refused from a remote JWKS", async () => {
 	const { fetch } = scriptedFetch([() => jwksResponse([octJwk])]);
 	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cooldownSeconds: 1 });
 	const hs: JwtHeader = { alg: SetAlg("HS256"), typ: "at+jwt", kid: "shared" };
-	await assert.rejects(source.getVerificationKey(hs, [resolveAlgorithm("HS256")]), refusal("JWKS_NO_MATCHING_KEY"));
+	await assert.rejects(
+		source.getVerificationKey(hs, [resolveAlgorithm("HS256")]),
+		refusal("JWKS_NO_MATCHING_KEY"),
+	);
 });
 
 test("[8725-3.1.2] a remote RSA key without alg is refused when the profile allows several RSA algorithms", async () => {
 	const rsa = await generateKeyPair("PS256", { extractable: true });
-	const { alg: _alg, ...unbound } = { ...(await exportKeyJWK(rsa.publicKey)), kid: "rsa" } as StaticJWK;
+	const { alg: _alg, ...unbound } = {
+		...(await exportKeyJWK(rsa.publicKey)),
+		kid: "rsa",
+	} as StaticJWK;
 	const { fetch } = scriptedFetch([() => jwksResponse([unbound])]);
 	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cooldownSeconds: 300 });
 	const rsaHeader: JwtHeader = { alg: SetAlg("PS512"), typ: "at+jwt", kid: "rsa" };
 	await assert.rejects(
-		source.getVerificationKey(rsaHeader, [resolveAlgorithm("PS256"), resolveAlgorithm("PS512")]),
-		refusal("JWKS_NO_MATCHING_KEY")
+		source.getVerificationKey(rsaHeader, [
+			resolveAlgorithm("PS256"),
+			resolveAlgorithm("PS512"),
+		]),
+		refusal("JWKS_NO_MATCHING_KEY"),
 	);
 	const resolved = await source.getVerificationKey(rsaHeader, [resolveAlgorithm("PS512")]);
 	assert.equal(resolved.alg, "PS512");

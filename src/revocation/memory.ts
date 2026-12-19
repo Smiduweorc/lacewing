@@ -12,8 +12,8 @@
  * database row with an expiry column).
  */
 
-import { nowSeconds, requireClock, type Clock } from "../util/clock.js";
 import type { RevocationStore, TokenRevocationContext } from "../types.js";
+import { type Clock, nowSeconds, requireClock } from "../util/clock.js";
 
 const SWEEP_INTERVAL_OPS = 256;
 
@@ -77,12 +77,22 @@ export class MemoryRevocationStore implements RevocationStore {
 	 * token outlives its revocation.
 	 */
 	revokeSubject(sub: string, until: number | Date): void {
-		this.#cutOff(this.#subjects, requireId(sub, "revokeSubject", "sub"), until, "revokeSubject() until");
+		this.#cutOff(
+			this.#subjects,
+			requireId(sub, "revokeSubject", "sub"),
+			until,
+			"revokeSubject() until",
+		);
 	}
 
 	/** Revoke every token for session `sid` issued up to now. `until` as for {@link revokeSubject}. */
 	revokeSession(sid: string, until: number | Date): void {
-		this.#cutOff(this.#sessions, requireId(sid, "revokeSession", "sid"), until, "revokeSession() until");
+		this.#cutOff(
+			this.#sessions,
+			requireId(sid, "revokeSession", "sid"),
+			until,
+			"revokeSession() until",
+		);
 	}
 
 	async isRevoked(context: TokenRevocationContext): Promise<boolean> {
@@ -117,7 +127,12 @@ export class MemoryRevocationStore implements RevocationStore {
 		this.#maybeSweep();
 	}
 
-	#coveredBy(map: Map<string, CutOff>, id: string | undefined, iat: number, now: number): boolean {
+	#coveredBy(
+		map: Map<string, CutOff>,
+		id: string | undefined,
+		iat: number,
+		now: number,
+	): boolean {
 		if (id === undefined) {
 			return false;
 		}

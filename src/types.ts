@@ -6,11 +6,11 @@
 
 // Claim registry: https://www.iana.org/assignments/jwt/jwt.xhtml
 
-import { JWTError } from "./util/errors.js";
+import type { AlgorithmInfo } from "./lib/algorithms.js";
 import { mintedKind } from "./lib/minted.js";
 import type { Clock } from "./util/clock.js";
+import { JWTError } from "./util/errors.js";
 import type { OnEvent } from "./util/events.js";
-import type { AlgorithmInfo } from "./lib/algorithms.js";
 
 /**
  * An algorithm name that has passed an allowlist check.
@@ -96,9 +96,14 @@ const signingKeys = mintedKind<LacewingKey>();
 export function createLacewingKey<const Alg extends string>(
 	algorithm: Alg & ValidAlg,
 	keyType: "public" | "private" | "secret",
-	key: unknown
+	key: unknown,
 ): LacewingKey<Alg> {
-	return signingKeys.mint({ __brand: "LacewingKey", algorithm, keyType, key }) as LacewingKey<Alg>;
+	return signingKeys.mint({
+		__brand: "LacewingKey",
+		algorithm,
+		keyType,
+		key,
+	}) as LacewingKey<Alg>;
 }
 
 /** True only for keys Lacewing minted; a look-alike object is not one. */
@@ -147,7 +152,7 @@ export interface ResolvedVerificationKey {
 export interface KeySource {
 	getVerificationKey(
 		header: JwtHeader,
-		allowedAlgorithms: readonly AlgorithmInfo[]
+		allowedAlgorithms: readonly AlgorithmInfo[],
 	): Promise<ResolvedVerificationKey>;
 }
 
@@ -165,7 +170,7 @@ export interface RevocationStore {
 
 export type ValidateClaim = (
 	claimValue: unknown,
-	fullPayload: Record<string, unknown>
+	fullPayload: Record<string, unknown>,
 ) => void | Promise<void>;
 
 /**
@@ -220,7 +225,7 @@ const encryptionKeys = mintedKind<LacewingEncryptionKey>();
 export function createLacewingEncryptionKey<const Alg extends string>(
 	algorithm: Alg & ValidAlg,
 	keyType: "public" | "private" | "secret",
-	key: unknown
+	key: unknown,
 ): LacewingEncryptionKey<Alg> {
 	return encryptionKeys.mint({
 		__brand: "LacewingEncryptionKey",
