@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { resolveAlgorithm } from "../../../src/lib/algorithms.js";
 import { isPasswordLike, validateHMACSecret } from "../../../src/lib/entropy.js";
 import { refusal, runs } from "../../helpers.js";
@@ -128,14 +128,14 @@ test("[8725-3.5.2] secrets with spaces or punctuation are not an encoded random 
 	);
 });
 
-test("random hex and base64 keys are never flagged, over many samples", () => {
+test("random hex and base64 keys are never flagged, over many samples", async () => {
 	// The thresholds were tuned against a 7M-key sweep; this keeps a cheap
 	// regression check in the suite. The old 3.5 bits/byte floor failed here.
 	// The keys come from a fixed seed: a uniformly random base64 key contains
 	// a COMMON_WORDS entry such as "secret" about once in 14 million draws
 	// (case folding makes each letter a 1-in-32 match), and that rejection is
 	// intended, so an unseeded sample could fail on a key that deserved it.
-	fc.assert(
+	await fc.assert(
 		fc.property(fc.noBias(fc.uint8Array({ minLength: 32, maxLength: 32 })), (bytes) => {
 			const random = Buffer.from(bytes);
 			for (const encoded of [

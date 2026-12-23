@@ -10,7 +10,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { scanPayloadForSensitiveData } from "../../src/lib/payload_hygiene.js";
 import { refusal, runs } from "../helpers.js";
 
@@ -34,8 +34,8 @@ const safeTree = fc.letrec((tie) => ({
 	),
 })).node;
 
-test("[LW-payload.1] a payload built only from safe names is always accepted", () => {
-	fc.assert(
+test("[LW-payload.1] a payload built only from safe names is always accepted", async () => {
+	await fc.assert(
 		fc.property(fc.dictionary(safeName, safeTree, { minKeys: 1, maxKeys: 5 }), (payload) => {
 			assert.doesNotThrow(() => scanPayloadForSensitiveData(payload));
 		}),
@@ -43,8 +43,8 @@ test("[LW-payload.1] a payload built only from safe names is always accepted", (
 	);
 });
 
-test("[LW-payload.1] a sensitive name at any depth is caught - no nesting blind spot", () => {
-	fc.assert(
+test("[LW-payload.1] a sensitive name at any depth is caught - no nesting blind spot", async () => {
+	await fc.assert(
 		fc.property(
 			fc.constantFrom(...SENSITIVE),
 			fc.nat({ max: 4 }),

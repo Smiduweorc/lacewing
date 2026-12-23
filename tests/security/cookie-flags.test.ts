@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { buildTokenCookie } from "../../index.js";
 import { runs } from "../helpers.js";
 
@@ -16,7 +16,7 @@ const TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.c2lnbmF0dXJl";
 
 test("@security every legal option combination still yields HttpOnly; Secure; SameSite", {
 	skip,
-}, () => {
+}, async () => {
 	const options = fc.record(
 		{
 			name: fc.constantFrom("__Host-token", "session", "auth"),
@@ -25,7 +25,7 @@ test("@security every legal option combination still yields HttpOnly; Secure; Sa
 		},
 		{ requiredKeys: [] },
 	);
-	fc.assert(
+	await fc.assert(
 		fc.property(options, (opts) => {
 			// __Host- names forbid Domain and require Path=/, which are already the
 			// defaults, so any of these combinations is legal.
