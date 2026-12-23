@@ -4,7 +4,7 @@ Install with `bun install`. Bun is the package manager and `bun.lock` is the
 lockfile. Tests run under both Bun and Node, so check both before opening a
 pull request.
 
-`tsc` is TypeScript 7, installed as `typescript7`. The `typescript` package
-name points at `@typescript/typescript6` because TypeDoc still loads the
-TypeScript 6 JavaScript API, which TypeScript 7 does not have. Remove the
-alias once TypeDoc supports TypeScript 7.
+TypeDoc doesn't work with TypeScript 7 yet, so there are two TypeScripts in
+`package.json`: `typescript7` is the one that builds the project, and
+`typescript` is really TypeScript 6, for TypeDoc. When TypeDoc catches up,
+delete the old one.
