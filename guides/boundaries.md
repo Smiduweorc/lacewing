@@ -25,4 +25,4 @@ Not included:
 - Logging and metrics. Lacewing never logs; feed your logger from `onEvent` ([Errors, events and time](./operations.md)).
 - Keys in an HSM or a secrets manager. Use `unsafeCustomKeySource` ([Verifying](./verifying.md)).
 - Where a browser keeps the token. That is your frontend's job; use the `HttpOnly` cookie helper ([Transport](./transport.md)).
-- CommonJS and Node before 24.
+- CommonJS, and Node before 26.
