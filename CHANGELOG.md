@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.0.1] - 2026-12-23
+
+### Documentation
+
+- Move the TypeScript 7 tooling note to CONTRIBUTING.md
+- Include CONTRIBUTING.md in the TypeDoc site
+
+### Miscellaneous Tasks
+
+- Point dependabot at bun.lock
+- Updated README
+
 ## [4.0.0] - 2026-12-19
 
 ### Miscellaneous Tasks
