@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { test } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { decodeBase64url, encodeBase64url } from "../../../src/lib/base64url.js";
 import { JWTError } from "../../../src/util/errors.js";
 import { refusal, runs } from "../../helpers.js";
@@ -61,8 +61,8 @@ function portableDecode(encoded: string): Uint8Array | "refused" {
 	}
 }
 
-test("[property] encoding matches Buffer's base64url for any bytes", () => {
-	fc.assert(
+test("[property] encoding matches Buffer's base64url for any bytes", async () => {
+	await fc.assert(
 		fc.property(fc.uint8Array({ maxLength: 300 }), (bytes) => {
 			assert.equal(encodeBase64url(bytes), Buffer.from(bytes).toString("base64url"));
 		}),
@@ -70,8 +70,8 @@ test("[property] encoding matches Buffer's base64url for any bytes", () => {
 	);
 });
 
-test("[property] any bytes round-trip to themselves", () => {
-	fc.assert(
+test("[property] any bytes round-trip to themselves", async () => {
+	await fc.assert(
 		fc.property(fc.uint8Array({ maxLength: 300 }), (bytes) => {
 			assert.deepEqual(decodeBase64url(encodeBase64url(bytes)), bytes);
 		}),
@@ -93,8 +93,8 @@ const nearlyBase64url = fc
 	)
 	.map((chars) => chars.join(""));
 
-test("[property] accepts and refuses exactly what the Buffer decoder did", () => {
-	fc.assert(
+test("[property] accepts and refuses exactly what the Buffer decoder did", async () => {
+	await fc.assert(
 		fc.property(fc.oneof(nearlyBase64url, fc.string({ maxLength: 40 })), (encoded) => {
 			assert.deepEqual(portableDecode(encoded), bufferDecode(encoded));
 		}),
