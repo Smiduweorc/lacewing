@@ -1,3 +1,15 @@
+# Migrating from 3.x to 4.0
+
+4.0 raises the minimum Node version. The exports and their behaviour are the
+same as in 3.0.3, so no code changes.
+
+| 3.x | 4.0 |
+| --- | --- |
+| Node 24 or later | Node 26 or later, or Bun 1.5 or later |
+
+A package that takes a Lacewing profile raises its peer range to `^4.0.0`.
+If it declares `engines.node`, raise that to `>=26` too.
+
 # Migrating from 2.x to 3.0
 
 In 3.0 every remaining way to loosen a check has an `unsafe` name, the JWKS
