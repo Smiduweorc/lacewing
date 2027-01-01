@@ -1,0 +1,41 @@
+name: Audit
+
+# Checks bun.lock against published security advisories. Daily, because an
+# advisory can appear while the lockfile sits still.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    branches: [master, dev]
+    paths: [package.json, bun.lock, .github/workflows/audit.yml]
+  pull_request:
+    branches: [master]
+    paths: [package.json, bun.lock, .github/workflows/audit.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependency advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Packages users install, any severity
+        run: bun audit --production
+
+      - name: Development packages, high and critical
+        if: ${{ !cancelled() }}
+        run: bun audit --audit-level=high
