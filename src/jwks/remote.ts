@@ -180,7 +180,9 @@ export function createRemoteJWKSet(url: URL | string, options: RemoteJWKSetOptio
 	async function fetchJwks(): Promise<void> {
 		lastAttemptMs = clock();
 		const init: RequestInit = {
-			redirect: "error",
+			// Not "error": Cloudflare Workers reject it. The redirect response fails
+			// the `ok` check below.
+			redirect: "manual",
 			headers: { accept: "application/jwk-set+json, application/json" },
 			signal: AbortSignal.timeout(timeoutMs),
 		};
