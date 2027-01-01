@@ -49,6 +49,27 @@ test("[LW-jwks.1] http URLs are rejected at construction", () => {
 	assert.throws(() => createRemoteJWKSet("not a url", REQUIRED), TypeError);
 });
 
+test("[LW-jwks.1] a redirect is refused, even when it leads to the right keys", async () => {
+	for (const status of [301, 302, 303, 307, 308]) {
+		const requested: string[] = [];
+		const redirecting = (async (url: string | URL, init?: RequestInit) => {
+			requested.push(String(url));
+			// What fetch does unless it is told not to.
+			if (init?.redirect !== "manual") return jwksResponse([aliceJwk]);
+			return new Response(null, {
+				status,
+				headers: { location: "https://other.example.com/" },
+			});
+		}) as unknown as typeof fetch;
+		const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch: redirecting });
+		await assert.rejects(
+			source.getVerificationKey(header("alice"), ALLOWED),
+			refusal("JWKS_FETCH_FAILED"),
+		);
+		assert.deepEqual(requested, [URL_]);
+	}
+});
+
 test("fetches once and serves from cache within the TTL", async () => {
 	const { fetch, calls } = scriptedFetch([() => jwksResponse([aliceJwk])]);
 	const source = createRemoteJWKSet(URL_, { ...REQUIRED, fetch, cacheTtlSeconds: 300 });

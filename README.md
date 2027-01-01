@@ -11,7 +11,10 @@ JWT signing, verification and encryption for Node. You define a profile once per
 npm install lacewing
 ```
 
-Node 26 or later, or Bun 1.5 or later. ESM only. CI runs Bun on Linux, macOS and Windows, and Node 26 on Linux. `jose` is the only runtime dependency.
+Node 26 or later, or Bun 1.5 or later. ESM only. CI runs Bun on Linux, macOS and Windows, and Node 26 on Linux. Fetching a JWKS and verifying with it is also tested in the Cloudflare Workers runtime. `jose` is the only runtime dependency.
+
+> Lacewing is at the end of the day a simple primitive library that is made for signing and validation, if you want to properly have an opinionated suite to handle auth, you should look elsewhere.
+> That said, I highly suggest that you avoid rolling your own auth, unless you have good reason to.
 
 ## Example
 
