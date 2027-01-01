@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.0.2] - 2027-01-01
+
+### Bug Fixes
+
+- List every breaking change
+
+### Documentation
+
+- Correct the minimum Node version in the boundaries guide
+- Updated migration
+
+### Features
+
+- Check the branch, lint and tests before a release
+
+### Miscellaneous Tasks
+
+- Check the files shared with npmPackageTemplate
+- Sync release.sh with npmPackageTemplate
+
+### Security
+
+- Fetch a remote JWKS on Cloudflare Workers (#113)
+
 ## [4.0.1] - 2026-12-23
 
 ### Documentation
