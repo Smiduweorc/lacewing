@@ -116,6 +116,7 @@ Up to those limits you don't need a flag.
 - [Transport](./guides/transport.md)
 - [Lifetimes and revocation](./guides/lifetimes-and-revocation.md)
 - [Errors, events and time](./guides/operations.md)
+- [Behind Better Auth](./guides/better-auth.md)
 - [Building on Lacewing](./guides/extension.md)
 - [Boundaries](./guides/boundaries.md)
 - [Evidence](./guides/evidence.md)
